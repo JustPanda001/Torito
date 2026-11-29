@@ -129,7 +129,7 @@ function Receipt({ receipt, email, auto = false }) {
   return (
     <>
       <p className="bm-hint">{text}</p>
-      <Link className="book-btn secondary" href="/bookings">{t('booking.seeMine')}</Link>
+      <Link className="book-btn secondary" style={{ marginTop: 18 }} href="/bookings">{t('booking.seeMine')}</Link>
     </>
   );
 }
