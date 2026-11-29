@@ -31,6 +31,7 @@ import { groupMax } from '@/lib/groups';
 import '@/app/styles/lesson-pricing.css';
 import { useT } from '@/lib/i18n';
 import { refreshBadges } from '@/lib/badges';
+import { freeCancelWindow } from '@/lib/cancelPolicy';
 
 // little burst of colour around the success tick
 const CONFETTI = Array.from({ length: 14 }, (_, i) => {
@@ -114,18 +115,33 @@ function ContactFields({ profile, phone, setPhone, dial, setDial }) {
 // What happens next, after the request is in. Only says an email went out when
 // the route says it did — email is optional, and promising one that never
 // arrives is worse than not mentioning it.
-function Receipt({ receipt, email }) {
+// auto: the trip confirms itself (Confirm automatically in admin), so the
+// confirmation comes within a minute instead of after a check with the guide
+function Receipt({ receipt, email, auto = false }) {
   const { t } = useT();
-  let text = t('booking.willEmail');
+  const a = auto ? 'Auto' : '';
+  let text = t(`booking.willEmail${a}`);
   if (receipt?.emailed && email) {
     text = receipt.ref
-      ? t('booking.emailedRef', { email, ref: receipt.ref })
-      : t('booking.emailed', { email });
+      ? t(`booking.emailedRef${a}`, { email, ref: receipt.ref })
+      : t(`booking.emailed${a}`, { email });
   }
   return (
     <>
       <p className="bm-hint">{text}</p>
       <Link className="book-btn secondary" href="/bookings">{t('booking.seeMine')}</Link>
+    </>
+  );
+}
+
+// How and when the customer pays, and the free-cancellation window: said in the
+// form and again on the "request sent" screen.
+function PayNotes() {
+  const { t, lang } = useT();
+  return (
+    <>
+      <p className="bm-hint bm-pay">{t('booking.payNote')}</p>
+      <p className="bm-hint">{t('booking.cancelNote', { window: freeCancelWindow(lang) })}</p>
     </>
   );
 }
@@ -544,7 +560,8 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
                 ))}
                 <div className="bm-line bm-grand"><span>{t('booking.total')}</span><span><CountUp value={total} format={money} /></span></div>
               </div>
-              <Receipt receipt={receipt} email={profile?.email} />
+              <PayNotes />
+              <Receipt receipt={receipt} email={profile?.email} auto={tour.auto_confirm === true} />
             </>
           ) : (
             <>
@@ -856,6 +873,7 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
                 </div>
                 <div className="bm-line bm-grand"><span>{t('booking.total')}</span><span>{money(total)}</span></div>
                 <p className="bm-hint">{t('booking.priceNote')}</p>
+                <PayNotes />
               </section>
 
               <button

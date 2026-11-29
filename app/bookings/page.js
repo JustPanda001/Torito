@@ -14,6 +14,7 @@ import { markMyBookingsSeen } from '@/lib/badges';
 import { money } from '@/lib/season';
 import { findTour } from '@/lib/tours-data';
 import { localizeTour } from '@/lib/trip-translations';
+import { canCancelFree, freeCancelWindow, serviceStartMs } from '@/lib/cancelPolicy';
 import '../styles/cancel.css';
 
 const LOCALE = { en: 'en-GB', ka: 'ka-GE', ru: 'ru-RU', zh: 'zh-CN' };
@@ -23,9 +24,6 @@ const STATUS_KEY = {
   declined: 'bookings.statusDeclined',
   cancelled: 'bookings.cancelStatus',
 };
-// free cancellation closes this long before the service starts (the server
-// checks the same rule; this only decides what to show)
-const FREE_CANCEL_MS = 48 * 60 * 60 * 1000;
 // bookings are made for Georgian dates, whatever the visitor's own time zone
 const TBILISI = 'Asia/Tbilisi';
 
@@ -48,30 +46,20 @@ function formatCreated(value, lang) {
 // today as YYYY-MM-DD in Tbilisi (en-CA prints dates in that shape)
 const tbilisiToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: TBILISI }).format(new Date());
 
-// When the service starts. Georgia is UTC+4 all year, so the date and time are
-// read as +04:00 whatever the visitor's own zone is. No time means 00:00 that day.
-function serviceStart(wantedDate, lessonTime) {
-  const day = /^(\d{4}-\d{2}-\d{2})/.exec(String(wantedDate ?? ''))?.[1];
-  if (!day) return null;
-  const m = /^(\d{1,2}):(\d{2})/.exec(String(lessonTime ?? '').trim());
-  const hh = m ? String(Math.min(Number(m[1]), 23)).padStart(2, '0') : '00';
-  const start = new Date(`${day}T${hh}:${m ? m[2] : '00'}:00+04:00`);
-  return Number.isNaN(start.getTime()) ? null : start.getTime();
-}
-
 // The cancel line of a card: a button, a short "too late" note, or nothing.
 function CancelBlock({ b, onCancelled }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [step, setStep] = useState('idle');   // idle | asking | working
   const [error, setError] = useState('');
 
-  const start = b.kind === 'waitlist' ? null : serviceStart(b.wanted_date, b.lesson_time);
+  const start = b.kind === 'waitlist' ? null : serviceStartMs(b.wanted_date, b.lesson_time);
   if (start === null || (b.status !== 'new' && b.status !== 'confirmed')) return null;
 
-  // already started, or inside the 48 hours
-  if (start - Date.now() < FREE_CANCEL_MS) {
+  // already started, or inside the free-cancellation window (lib/cancelPolicy.js);
+  // no button then, only the note
+  if (!canCancelFree(start)) {
     // a service that is over has nothing left to cancel; keep the note for upcoming ones
-    return start > Date.now() ? <div className="mybk-cancel"><p className="mybk-cancel-late">{t('bookings.cancelLate')}</p></div> : null;
+    return start > Date.now() ? <div className="mybk-cancel"><p className="mybk-cancel-late">{t('bookings.cancelLate', { window: freeCancelWindow(lang) })}</p></div> : null;
   }
 
   async function cancel() {
@@ -88,7 +76,7 @@ function CancelBlock({ b, onCancelled }) {
       });
       const result = await res.json().catch(() => null);
       if (!res.ok || !result?.ok) {
-        setError(result?.code === 'too_late' ? t('bookings.cancelLate') : t('bookings.cancelFailed'));
+        setError(result?.code === 'too_late' ? t('bookings.cancelLate', { window: freeCancelWindow(lang) }) : t('bookings.cancelFailed'));
         setStep('idle');
         return;
       }

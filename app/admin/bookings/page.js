@@ -21,6 +21,7 @@ import { supabase, currentProfile, friendlyError } from '@/lib/supabaseClient';
 import { bookingRef } from '@/lib/bookingRef';
 import { markAdminBookingsSeen } from '@/lib/badges';
 import { money } from '@/lib/season';
+import AdminBookingAnswers from '@/components/AdminBookingAnswers';
 import '../../styles/cancel.css';
 
 const TABS = [
@@ -328,6 +329,7 @@ export default function AdminBookingsPage() {
                     <div><dt>People</dt><dd>{b.people ?? '-'}</dd></div>
                     <div><dt>Total</dt><dd>{b.total != null ? money(b.total) : '-'}</dd></div>
                     {lesson && <div><dt>Lesson</dt><dd>{lesson}</dd></div>}
+                    <AdminBookingAnswers booking={b} />
                     {b.kind !== 'waitlist' && (b.instructor_id || assignSlugs.has(b.tour_slug)) && (
                       <InstructorPick
                         booking={b}

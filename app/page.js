@@ -37,7 +37,7 @@ const ACTIVITIES = [
   [[A + 'paragliding-home-800.webp', null, 800, 533], 'winter.paragliding', '/activities?cat=ski&type=paragliding'],
   [[A + 'marquee-hiking-800.webp', null, 800, 1067], 'cat.hiking', '/activities?cat=hiking'],
   [[A + 'marquee-camping-800.webp', null, 800, 1422], 'cat.camping', '/activities?cat=camping'],
-  [[A + 'sameba.webp', null, 474, 634], 'cat.mountaineering', '/activities?cat=mountaineering'],
+  [[A + 'marquee-mountaineering-800.webp', null, 800, 1000], 'cat.mountaineering', '/activities?cat=mountaineering'],
 ];
 
 // One place for the loading attributes. "first" marks the single picture that

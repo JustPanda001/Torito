@@ -1,9 +1,9 @@
 // Customer cancels their own booking from My bookings.
 //
-// Free up to 48 hours before the service starts (wanted_date + lesson_time in
-// Georgia time, UTC+4 all year; no time means 00:00 that day). The rule is
-// checked here, not in the browser: the browser only decides whether to show
-// the button.
+// Free up to FREE_CANCEL_HOURS (lib/cancelPolicy.js, 3 days) before the service
+// starts (wanted_date + lesson_time in Georgia time, UTC+4 all year; no time
+// means 00:00 that day). The rule is checked here, not in the browser: the
+// browser only decides whether to show the button.
 //
 // Customers cannot update the bookings table (no policy), so the change is made
 // with the service role key, after the caller's own access token has been
@@ -20,6 +20,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { bookingRef } from '@/lib/bookingRef';
 import { sendBookingEmail } from '@/lib/bookingEmail';
+import { updateSheetStatus } from '@/lib/bookingStatus';
+import { canCancelFree, freeCancelWindow, serviceStartMs } from '@/lib/cancelPolicy';
 import { SITE_URL } from '@/lib/siteUrl';
 
 export const runtime = 'nodejs';
@@ -30,28 +32,10 @@ const {
   SUPABASE_SERVICE_ROLE_KEY,
   TELEGRAM_BOT_TOKEN,
   TELEGRAM_CHAT_ID,
-  SHEETS_WEBHOOK_URL,
-  SHEETS_WEBHOOK_SECRET,
 } = process.env;
 
-const FREE_CANCEL_HOURS = 48;
-const HOUR_MS = 60 * 60 * 1000;
 // statuses a customer may cancel from
 const CANCELLABLE = ['new', 'confirmed'];
-
-/**
- * When the service starts, as a Date, or null without a usable date.
- * Georgia is UTC+4 all year, so "2026-12-28" + "10:00" is 2026-12-28T10:00+04:00.
- */
-function serviceStart(wantedDate, lessonTime) {
-  const day = /^(\d{4}-\d{2}-\d{2})/.exec(String(wantedDate ?? ''))?.[1];
-  if (!day) return null;
-  const m = /^(\d{1,2}):(\d{2})/.exec(String(lessonTime ?? '').trim());
-  const hh = m ? String(Math.min(Number(m[1]), 23)).padStart(2, '0') : '00';
-  const mm = m ? m[2] : '00';
-  const start = new Date(`${day}T${hh}:${mm}:00+04:00`);
-  return Number.isNaN(start.getTime()) ? null : start;
-}
 
 export async function POST(request) {
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -111,13 +95,13 @@ export async function POST(request) {
   }
 
   // a waitlist request has no date, so there is no start to count back from
-  const start = booking.kind === 'waitlist' ? null : serviceStart(booking.wanted_date, booking.lesson_time);
+  const start = booking.kind === 'waitlist' ? null : serviceStartMs(booking.wanted_date, booking.lesson_time);
   if (!start) {
     return Response.json({ error: 'This request has no date. Please write to us in the chat.' }, { status: 400 });
   }
-  if (start.getTime() - Date.now() < FREE_CANCEL_HOURS * HOUR_MS) {
+  if (!canCancelFree(start)) {
     return Response.json({
-      error: 'Free cancellation ended 48 hours before the start. Please write to us in the chat.',
+      error: `Free cancellation ended ${freeCancelWindow('en')} before the start. Please write to us in the chat.`,
       code: 'too_late',
     }, { status: 409 });
   }
@@ -147,7 +131,7 @@ export async function POST(request) {
   const [mail, telegram, sheet] = await Promise.allSettled([
     sendBookingEmail(row, site, 'cancelled'),
     notifyTelegram(row),
-    updateSheet(ref),
+    updateSheetStatus(ref, 'cancelled'),
   ]);
   if (mail.status === 'rejected') console.error('Cancel email failed:', mail.reason?.message);
   if (telegram.status === 'rejected') console.error('Cancel Telegram notice failed:', telegram.reason?.message);
@@ -175,23 +159,4 @@ async function notifyTelegram(row) {
     body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, disable_web_page_preview: true }),
   });
   if (!res.ok) console.error('Cancel Telegram notice failed:', res.status, await res.text());
-}
-
-/** Tells the sheet's script to set the Status cell for this ref (same call as the admin route). */
-async function updateSheet(ref) {
-  if (!SHEETS_WEBHOOK_URL) return;
-
-  const res = await fetch(SHEETS_WEBHOOK_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ secret: SHEETS_WEBHOOK_SECRET ?? '', action: 'status', ref, status: 'cancelled' }),
-  });
-
-  const reply = (await res.text()).trim();
-  if (res.ok && reply === 'not found') {
-    // normal for bookings made before the sheet had a Ref column
-    console.warn('Cancel sheet update: no row with ref', ref);
-  } else if (!res.ok || reply !== 'ok') {
-    console.error('Cancel sheet update failed:', res.status, reply.slice(0, 120));
-  }
 }

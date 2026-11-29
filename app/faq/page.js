@@ -6,13 +6,14 @@ import Link from 'next/link';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import { useT } from '@/lib/i18n';
+import { freeCancelWindow } from '@/lib/cancelPolicy';
 
 // question n lives at faq.q<n>, its answer at faq.a<n>
 const FAQ_COUNT = 8;
 const FAQ = Array.from({ length: FAQ_COUNT }, (_, i) => [`faq.q${i + 1}`, `faq.a${i + 1}`]);
 
 export default function FaqPage() {
-  const { t } = useT();
+  const { t, lang } = useT();
   return (
     <div className="subpage-shell">
       <SiteHeader solid />
@@ -26,7 +27,7 @@ export default function FaqPage() {
             {FAQ.map(([q, a]) => (
               <details className="faq-item" key={q}>
                 <summary>{t(q)}</summary>
-                <p>{t(a)}</p>
+                <p>{t(a, { window: freeCancelWindow(lang) })}</p>
               </details>
             ))}
           </div>

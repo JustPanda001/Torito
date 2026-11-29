@@ -462,7 +462,7 @@ export async function POST(request) {
   const [, , mail] = await Promise.allSettled([
     notifyTelegram(record, staff, Boolean(autoAt)),
     appendToSheet(staff ? { ...record, ...staff, instructor_row: true } : record),
-    sendBookingEmail(record, site, record.kind === 'waitlist' ? 'waitlist' : 'received'),
+    sendBookingEmail(record, site, record.kind === 'waitlist' ? 'waitlist' : 'received', { auto: Boolean(autoAt) }),
     staff && !staff.instructor ? alertUnassigned(record, staff.discipline) : null,
   ]);
   if (mail.status === 'rejected') console.error('Confirmation email failed:', mail.reason?.message);

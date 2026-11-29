@@ -6,6 +6,7 @@ import Link from 'next/link';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import { useT } from '@/lib/i18n';
+import { freeCancelWindow } from '@/lib/cancelPolicy';
 
 // Change the company name here (one place per page).
 const COMPANY = 'MTANI';
@@ -17,13 +18,14 @@ const LAW = '[TODO: governing law and court]';
 const SECTIONS = 9;
 
 export default function LegalPage() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const fill = (s) => s
     .replaceAll('{company}', COMPANY)
     .replaceAll('{email}', EMAIL)
     .replaceAll('{entity}', ENTITY)
     .replaceAll('{retentionTodo}', RETENTION)
-    .replaceAll('{law}', LAW);
+    .replaceAll('{law}', LAW)
+    .replaceAll('{window}', freeCancelWindow(lang));
   const k = (id) => fill(t(`legal.terms.${id}`));
 
   return (

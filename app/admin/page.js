@@ -57,6 +57,34 @@ const OPTION_LABELS = {
 };
 import { parseCoord, parsePair } from '@/lib/coords';
 import { cardImage, onCardImageError } from '@/lib/cardImage';
+import { TOURS, INCLUDED, EXCLUDED } from '@/lib/tours-data';
+
+// A demo trip from lib/tours-data.js (shown on the site while the database has
+// no row with its slug) in the shape of a tours row, so the admin form can fill
+// itself from it and "Add tour" stores it. What the page shows is kept: the
+// long title and long duration become the columns the page reads.
+function demoAsRow(t) {
+  const info = t.info ?? {};
+  return {
+    id: null,
+    slug: t.slug, title: t.full_title || t.title, subtitle: t.subtitle ?? null,
+    category: t.category, subtype: t.subtype ?? null, region: t.region ?? null,
+    cover_image: t.cover_image ?? null, gallery: t.gallery ?? [],
+    distance: t.distance ?? null, duration: t.duration_long || t.duration || null,
+    difficulty: t.difficulty ?? null, elevation_gain: t.elevation_gain ?? null,
+    stay: t.stay ?? null, languages: t.languages ?? null,
+    price: t.price ?? null, spots_left: t.spots_left ?? null, badge: t.badge || null,
+    season: t.season_text ?? null, season_from: t.season_from ?? null, season_to: t.season_to ?? null,
+    departure_point: info.departure_point ?? null, departure_time: info.departure_time ?? null,
+    return_info: info.return_info ?? null, transport: info.transport ?? null,
+    group_size: info.group_size ?? null, walking_per_day: info.walking_per_day ?? null,
+    summary: t.summary ?? null, lat: t.lat ?? null, lng: t.lng ?? null, strava: t.strava ?? null,
+    itinerary: t.itinerary ?? [], itinerary_mode: t.itinerary_mode ?? null,
+    included: t.included ?? [], excluded: t.excluded ?? [], required_items: t.required_items ?? [],
+    options: t.options ?? [], compare: t.compare ?? [], booking_fields: t.booking_fields ?? [],
+    slot_limit: t.slot_limit ?? '1', published: true, auto_confirm: false, assign_instructors: false,
+  };
+}
 
 // these render as dropdowns backed by tour_options, with a + to add a choice
 const OPTION_FIELDS = [
@@ -120,7 +148,7 @@ const FIELDS = [
     hint: 'Pick a number only if you want customers to see "N spots left"',
   }],
   ['elevation_gain', 'Elevation gain', { placeholder: '2,400 m' }],
-  ['season', 'Season', { placeholder: 'June – October' }],
+  ['season', 'Season', { placeholder: 'June – October', hint: 'Empty = built from Season starts / ends' }],
   ['season_from', 'Season starts', { placeholder: '06-01', hint: 'MM-DD — used by the date filter' }],
   ['season_to', 'Season ends', { placeholder: '10-31', hint: 'Winter seasons may wrap, e.g. 12-01 → 04-15' }],
   ['badge', 'Badge', { options: ['', 'top', 'new'] }],
@@ -308,8 +336,14 @@ export default function AdminPage() {
       Array.isArray(item) ? { title: item[0], note: item[1] } : item
     ));
     setItinerary(asPairs(tour.itinerary));
-    setIncluded(asPairs(tour.included));
-    setExcluded(asPairs(tour.excluded));
+    // an empty list shows the category's standard lines on the trip page
+    // (fromRow in lib/tours-data.js), so the form starts from those too
+    const orDefaults = (list, defaults) => {
+      const own = asPairs(list).filter((r) => r && (r.title ?? '').trim());
+      return own.length ? own : asPairs(defaults[tour.category] ?? []);
+    };
+    setIncluded(orDefaults(tour.included, INCLUDED));
+    setExcluded(orDefaults(tour.excluded, EXCLUDED));
     {
       const raw = Array.isArray(tour.booking_fields) ? tour.booking_fields : [];
       const optedOut = raw.some((q) => q?.type === NO_TIMES);
@@ -339,7 +373,9 @@ export default function AdminPage() {
     {
       // the order is the page order and the first photo is the cover; older
       // trips kept the cover separately, so it is moved to the front here
-      const g = Array.isArray(tour.gallery) ? tour.gallery : [];
+      // no gallery: the trip page shows the cover alone, so the form does too
+      const g = Array.isArray(tour.gallery) && tour.gallery.length
+        ? tour.gallery : [tour.cover_image].filter(Boolean);
       const c = tour.cover_image && g.includes(tour.cover_image) ? tour.cover_image : null;
       const ordered = c ? [c, ...g.filter((u) => u !== c)] : g;
       setPhotos(ordered);
@@ -449,6 +485,7 @@ export default function AdminPage() {
     // options: drop half-written rows; the cheapest one becomes the service's
     // own price, so anything still reading tour.price shows "from" that
     row.options = options
+      .filter((o) => String(o.price ?? '').trim() !== '')
       .map((o) => ({
         name: (o.name ?? '').trim(),
         price: Number(o.price),
@@ -979,6 +1016,45 @@ export default function AdminPage() {
               </div>
             </div>
           ))}
+          {(() => {
+            // demo trips the site still shows from lib/tours-data.js because the
+            // database has no row with their slug; copying one in makes it editable
+            const have = new Set(tours.map((t) => t.slug));
+            const demos = TOURS.filter((t) => t.demo && !have.has(t.slug) && matchesListFilter(t, listFilter));
+            if (!demos.length) return null;
+            return (
+              <>
+                <p className="form-note">
+                  On the site but not in the database yet (built-in demo trips). Copy one into the form
+                  and press Add tour to make it editable; the saved trip then replaces the demo.
+                </p>
+                {demos.map((t) => (
+                  <div className="admin-row" key={t.slug}>
+                    <Link className="admin-row-link" href={`/activities/${t.slug}`} target="_blank" rel="noreferrer">
+                      <img src={cardImage(t.cover_image) || '/assets/hero.svg'} onError={onCardImageError(t.cover_image)} alt="" />
+                      <div className="admin-row-main">
+                        <strong>{t.full_title || t.title}</strong>
+                        <span>{t.region || '—'} · {t.duration || '—'} · demo, not in the database</span>
+                      </div>
+                    </Link>
+                    <div className="admin-row-btns">
+                      <Link className="chip" href={`/activities/${t.slug}`} target="_blank" rel="noreferrer">View</Link>
+                      <button
+                        className="chip"
+                        type="button"
+                        onClick={() => {
+                          edit(demoAsRow(t));
+                          setNote({ error: false, text: `Copied "${t.full_title || t.title}" into the form. Check it, then press Add tour.` });
+                        }}
+                      >
+                        Copy to edit
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </>
+            );
+          })()}
         </section>
         </div>
         </div>
