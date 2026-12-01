@@ -19,9 +19,13 @@
 //                                              falls back to the static list
 // The request runs as the anon user, so only published rows can come back.
 
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { TOURS } from '@/lib/tours-data';
 import { SITE_NAME, SITE_URL, OG_IMAGE, jsonLd, breadcrumbJsonLd } from '@/lib/seo';
+import { LANG_HEADER, OG_LOCALE, SITE_LOCALES, prefixLang, tripPath, localizedPath, languageAlternates } from '@/lib/locale';
+import { localizeTour } from '@/lib/trip-translations';
+import tripStrings from '@/lib/strings/trip';
 import { priceLabel } from '@/lib/pricing';
 import { hourlyRates, groupRates } from '@/lib/lessons';
 import { tourOptions } from '@/lib/options';
@@ -30,9 +34,17 @@ import { publishedTrip, hasPublishedTrips, reviewSummary } from '@/lib/serverTou
 import { tripSeo } from '@/lib/tripSeo';
 import { ServerTripProvider } from '@/components/ServerTrip';
 
+// The language of this request: /ka, /ru and /zh trip URLs are rewritten to
+// this route by middleware.js, which names the language in a header.
+async function pageLang() {
+  return prefixLang((await headers()).get(LANG_HEADER)) ?? 'en';
+}
+
 // Title, description and first photo of the trip for search results and link
-// previews. English only (trip translations happen in the browser). The static
-// list only stands in when the database is unreachable or empty.
+// previews, in the URL's language (/activities/<slug> English, /ru/activities/
+// <slug> Russian and so on: the trip's translations, see localizeTour), with
+// a canonical per language and hreflang links to all four. The static list
+// only stands in when the database is unreachable or empty.
 // The trip pages are what Google ranks: the five main winter trips get keyword
 // titles (lib/tripSeo.js), admin can set its own title and description per trip
 // (tours.seo_title / seo_description), and any other trip keeps the generic
@@ -44,20 +56,28 @@ export async function generateMetadata({ params }) {
     ? TOURS.find((t) => t.slug === slug)
     : null);
   if (!trip) return {};
-  const seo = tripSeo(trip);
+  const lang = await pageLang();
+  const seo = tripSeo(trip, lang);
+  // the page's own language for the generic title and the summary
+  const view = localizeTour(trip, lang);
   // a keyword or admin title is the whole Google title (no " · MTANI" suffix added)
-  const title = seo.title || trip.title + (trip.subtitle ? ` — ${trip.subtitle}` : '');
-  const text = (trip.summary || '').replace(/\s+/g, ' ').trim();
+  const title = seo.title || view.title + (view.subtitle ? ` — ${view.subtitle}` : '');
+  const text = (view.summary || '').replace(/\s+/g, ' ').trim();
   const description = seo.description || (text.length > 160 ? `${text.slice(0, 157).trimEnd()}...` : text || undefined);
   const shareTitle = seo.absolute ? title : `${title} · ${SITE_NAME}`;
   const photo = (trip.gallery && trip.gallery[0]) || trip.cover_image;
   const image = photo ? encodeURI(photo) : OG_IMAGE; // relative paths resolve against metadataBase
-  const path = `/activities/${slug}`;
+  const plain = `/activities/${slug}`;
+  const path = tripPath(slug, lang);
   return {
     title: seo.absolute ? { absolute: title } : title,
     description,
-    alternates: { canonical: path },
-    openGraph: { type: 'website', siteName: SITE_NAME, title: shareTitle, description, url: path, images: [image] },
+    alternates: { canonical: path, languages: languageAlternates(plain) },
+    openGraph: {
+      type: 'website', siteName: SITE_NAME, title: shareTitle, description, url: path, images: [image],
+      locale: OG_LOCALE[lang],
+      alternateLocale: SITE_LOCALES.filter((l) => l !== lang).map((l) => OG_LOCALE[l]),
+    },
     twitter: { card: 'summary_large_image', title: shareTitle, description, images: [image] },
   };
 }
@@ -101,17 +121,23 @@ function offerFor(row, url) {
   return price > 0 ? { '@type': 'Offer', ...base, price, priceCurrency: 'GEL' } : null;
 }
 
-async function tripJsonLd(row) {
-  const path = `/activities/${row.slug}`;
+// in the URL's language: the trip's translated name and summary, the language
+// URL, and the breadcrumb in the page's words (English keeps its own)
+async function tripJsonLd(row, lang = 'en') {
+  const path = tripPath(row.slug, lang);
   const url = `${SITE_URL}${path}`;
+  const view = localizeTour(row, lang);
+  // a translated title can be the short card name ("Гудаури"); the page
+  // heading's full title names the trip properly. English keeps its title.
+  const name = (lang !== 'en' && view.full_title) || view.title;
   const photos = [row.cover_image, ...(Array.isArray(row.gallery) ? row.gallery : [])]
     .filter(Boolean).filter((v, i, a) => a.indexOf(v) === i)
     .map((p) => (p.startsWith('http') ? p : `${SITE_URL}${encodeURI(p)}`));
   const trip = {
     '@context': 'https://schema.org',
     '@type': ['Product', 'TouristTrip'],
-    name: row.title,
-    description: (row.summary || '').replace(/\s+/g, ' ').trim().slice(0, 500) || undefined,
+    name,
+    description: (view.summary || '').replace(/\s+/g, ' ').trim().slice(0, 500) || undefined,
     url,
     image: photos.length ? photos : undefined,
     brand: { '@type': 'Brand', name: SITE_NAME },
@@ -124,7 +150,12 @@ async function tripJsonLd(row) {
   if (reviews.count > 0) {
     trip.aggregateRating = { '@type': 'AggregateRating', ratingValue: Number(reviews.avg.toFixed(1)), reviewCount: reviews.count, bestRating: 5, worstRating: 1 };
   }
-  const crumbs = breadcrumbJsonLd([['Home', '/'], ['Activities', '/activities'], [row.title, path]]);
+  const words = lang === 'en' ? null : tripStrings[lang];
+  const crumbs = breadcrumbJsonLd([
+    [words?.['trip.crumbHome'] ?? 'Home', localizedPath('/', lang)],
+    [words?.['trip.crumbCatalog'] ?? 'Activities', '/activities'],
+    [name, path],
+  ]);
   return [trip, crumbs];
 }
 
@@ -134,7 +165,7 @@ export default async function TripLayout({ children, params }) {
   // database unreachable: the client page asks again itself
   if (row === undefined) return children;
   if (row) {
-    const data = await tripJsonLd(row);
+    const data = await tripJsonLd(row, await pageLang());
     return (
       <ServerTripProvider value={{ row, empty: false }}>
         {children}

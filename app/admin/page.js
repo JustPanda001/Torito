@@ -24,6 +24,7 @@ import AdminNav from '@/components/AdminNav';
 import { FIELD_BLOCK } from '@/components/AdminTripPreview';
 import { isTimed, isTimeQuestion, defaultTimeQuestion } from '@/lib/lessons';
 import { NO_TIMES, numberLimits } from '@/lib/bookingQuestions';
+import { DISCIPLINES_LIMITED, hasDisciplineQuestion } from '@/lib/groups';
 import { supabase, currentProfile, friendlyError } from '@/lib/supabaseClient';
 import { slugify } from '@/lib/slug';
 import {
@@ -216,6 +217,11 @@ export default function AdminPage() {
   // set once a timed service's time question is removed on purpose, so the
   // default times are not put back when the trip is saved or reopened
   const [noTimes, setNoTimes] = useState(false);
+  // "Groups at the same time" per discipline (tours.slot_limits), as
+  // { SKI: '5', SNOWBOARD: '5' }; null = not set yet (the shared number is
+  // shown). Only used while the trip has a SKI / SNOWBOARD question.
+  const [slotLimits, setSlotLimits] = useState(null);
+  const perDiscipline = hasDisciplineQuestion(bookingFields);
   function editQuestions(next) {
     if (bookingFields.some(isTimeQuestion) && !next.some(isTimeQuestion)) setNoTimes(true);
     if (next.some(isTimeQuestion)) setNoTimes(false);
@@ -391,6 +397,9 @@ export default function AdminPage() {
     setTranslations(tour.translations && typeof tour.translations === 'object' ? tour.translations : {});
     setItinMode(itineraryMode({ ...tour, itinerary: asPairs(tour.itinerary) }));
     setSubtype(tour.subtype ?? '');
+    setSlotLimits(tour.slot_limits && typeof tour.slot_limits === 'object' && !Array.isArray(tour.slot_limits)
+      ? Object.fromEntries(DISCIPLINES_LIMITED.filter((k) => tour.slot_limits[k] != null).map((k) => [k, String(tour.slot_limits[k])]))
+      : null);
     {
       // the order is the page order and the first photo is the cover; older
       // trips kept the cover separately, so it is moved to the front here
@@ -462,6 +471,7 @@ export default function AdminPage() {
     setExcluded([]);
     setBookingFields([]);
     setNoTimes(false);
+    setSlotLimits(null);
     setRequiredItems([]);
     setRates(noRates());
     setGroupPrices([]);
@@ -594,6 +604,18 @@ export default function AdminPage() {
         }
         row.booking_fields.push({ type: HOURLY_RATES, rates: nums });
       }
+    }
+
+    // a trip asking SKI or SNOWBOARD: one "Groups at the same time" each,
+    // counted apart; any other trip keeps the single shared number
+    {
+      const shared = row.slot_limit || '1';
+      row.slot_limits = perDiscipline
+        ? Object.fromEntries(DISCIPLINES_LIMITED.map((k) => {
+          const v = slotLimits?.[k] || shared;
+          return [k, v === 'unlimited' ? 'unlimited' : Number(v)];
+        }))
+        : null;
     }
 
     row.gallery = photos;
@@ -783,10 +805,15 @@ export default function AdminPage() {
                       {!group && groupText && <span className="field-hint">Now: “{groupText}”</span>}
                     </span>
                   ) : opts.options ? (
+                    <>
                     <select
                       name={name}
                       required={opts.required}
                       defaultValue=""
+                      // per discipline, the shared number stays in the form
+                      // (saved as before, used by a booking with no ski /
+                      // snowboard answer) but is not shown
+                      hidden={name === 'slot_limit' && perDiscipline}
                       onChange={
                         name === 'category' ? (e) => { setCategory(e.target.value); setSubtype(''); }
                           : name === 'subtype' ? (e) => {
@@ -800,6 +827,31 @@ export default function AdminPage() {
                         <option value={o} key={o || 'none'}>{opts.labels?.[o] ?? OPTION_LABELS[o] ?? (o === '' ? 'None' : o)}</option>
                       ))}
                     </select>
+                    {name === 'slot_limit' && perDiscipline && (
+                      <span className="group-size-pick">
+                        {DISCIPLINES_LIMITED.map((k) => (
+                          <span key={k} className="group-size-pick">
+                            <span>{k === 'SKI' ? 'Ski:' : 'Snowboard:'}</span>
+                            <select
+                              aria-label={`Groups at the same time, ${k.toLowerCase()}`}
+                              value={slotLimits?.[k] || draft.slot_limit || '1'}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setSlotLimits((prev) => ({
+                                  ...Object.fromEntries(DISCIPLINES_LIMITED.map((d) => [d, prev?.[d] || draft.slot_limit || '1'])),
+                                  [k]: v,
+                                }));
+                              }}
+                            >
+                              {opts.options.map((o) => (
+                                <option value={o} key={o}>{OPTION_LABELS[o] ?? o}</option>
+                              ))}
+                            </select>
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                    </>
                   ) : (
                     <input
                       name={name}
@@ -817,7 +869,9 @@ export default function AdminPage() {
                       }
                     />
                   )}
-                  {opts.hint && <span className="field-hint">{opts.hint}</span>}
+                  {name === 'slot_limit' && perDiscipline
+                    ? <span className="field-hint">This trip asks SKI or SNOWBOARD, so each has its own number: how many ski lessons and how many snowboard lessons can run in the same hour, counted apart. Team only</span>
+                    : opts.hint && <span className="field-hint">{opts.hint}</span>}
                 </label>
                     ))}
 

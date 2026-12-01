@@ -23,12 +23,11 @@ const nextConfig = {
       // URLs (and their /ka, /ru and /zh copies) redirect for good, so links
       // and search results that still point at them keep working. Redirects in
       // next.config run before middleware.js, so the language prefix is matched
-      // here.
-      ...Object.entries(LANDING_REDIRECTS).map(([from, trip]) => ({
-        source: `/:lang(ka|ru|zh)?/${from}`,
-        destination: `/activities/${trip}`,
-        permanent: true,
-      })),
+      // here: a /ru landing URL goes to the Russian trip URL, and so on.
+      ...Object.entries(LANDING_REDIRECTS).flatMap(([from, trip]) => [
+        { source: `/:lang(ka|ru|zh)/${from}`, destination: `/:lang/activities/${trip}`, permanent: true },
+        { source: `/${from}`, destination: `/activities/${trip}`, permanent: true },
+      ]),
     ];
   },
   // Security headers on every page (SEC-05). The Content-Security-Policy is in

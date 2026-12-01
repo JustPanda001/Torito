@@ -27,7 +27,7 @@ import { requiredItems } from '@/lib/requiredItems';
 import { isBookable } from '@/lib/bookable';
 import { bookingTitle, bookingTotal, hourlyRate, priceLabel, priceLabelText, unitPrice } from '@/lib/pricing';
 import { packageSteps, packageAnswers } from '@/lib/packageBuilder';
-import { groupMax } from '@/lib/groups';
+import { groupMax, disciplineOf } from '@/lib/groups';
 import '@/app/styles/lesson-pricing.css';
 import { useT } from '@/lib/i18n';
 import { refreshBadges } from '@/lib/badges';
@@ -177,7 +177,6 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   // how many days one booking covers: a 3-day trip books three in a row; a
   // lesson covers as many days as the visitor picks
   const span = timed ? (lesson ? days : 1) : tripDays(tour);
-  const avail = useAvailability(tour);
   const [date, setDate] = useState(null);
   const endDate = date && span > 1 ? addDays(date, span - 1) : null;
   const [people, setPeople] = useState(1);
@@ -240,6 +239,10 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   ));
   const setAnswer = (label, value) => setAnswers((prev) => ({ ...prev, [label]: value }));
   const questionsOk = answersComplete(questions, answers);
+  // SKI or SNOWBOARD, once picked: a lesson with its own limit per discipline
+  // (admin "Groups at the same time — Ski / Snowboard") only counts that one
+  const discipline = disciplineOf(answers);
+  const avail = useAvailability(tour, discipline);
   // the optional "Anything we should know?" box, on every bookable trip
   const [notes, setNotes] = useState('');
   const flies = weatherDependent(tour);
@@ -477,6 +480,14 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
     setDate(d);
     if (time && (avail.timeTaken(d, time, lessonSpan, lessonDaysN) || avail.tooLong(time, lessonSpan) || slotTimeState(d, time))) setTime('');
   }
+
+  // picking SKI or SNOWBOARD changes what is free (each has its own limit):
+  // drop a time or a day that is full for the discipline now picked
+  useEffect(() => {
+    if (time && date && avail.timeTaken(date, time, lessonSpan, lessonDaysN)) setTime('');
+    if (date && avail.dayFull(date, timed, lessonSpan, lessonDaysN)) { setDate(null); setTime(''); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [discipline]);
 
   if (blocked) return null;
 

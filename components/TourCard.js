@@ -10,6 +10,7 @@ import { useRatings } from '@/lib/ratings';
 import { filled } from '@/lib/filled';
 import { isBookable } from '@/lib/bookable';
 import { cardImage, onCardImageError } from '@/lib/cardImage';
+import { tripPath } from '@/lib/locale';
 
 const ICONS = {
   distance: <><path d="M4 18h16" /><path d="M7 18l5-12 5 12" /></>,
@@ -49,7 +50,8 @@ export default function TourCard({ tour: source }) {
   const bookable = isBookable(source);
   const full = bookable && source.spots_left === 0;
   const season = seasonText(source, lang, t);
-  const href = `/activities/${tour.slug}`;
+  // the trip in the language the visitor is browsing in (/ru/activities/... etc.)
+  const href = tripPath(tour.slug, lang);
 
   // anywhere on the card opens the trip, but real links and selected text
   // still behave normally

@@ -18,6 +18,7 @@ import { categoryOf } from '@/lib/catalog';
 import { useT } from '@/lib/i18n';
 import { localizeTour } from '@/lib/trip-translations';
 import { cardImage, onCardImageError } from '@/lib/cardImage';
+import { tripPath } from '@/lib/locale';
 
 /**
  * In-season trips first, most-opened at the top. If the season is thin —
@@ -73,7 +74,7 @@ export default function HotSection() {
         {hot.map((source) => {
           const tour = localizeTour(source, lang);
           return (
-            <Link className="hot-tile" href={`/activities/${tour.slug}`} key={tour.slug}>
+            <Link className="hot-tile" href={tripPath(tour.slug, lang)} key={tour.slug}>
               <img
                 src={cardImage(tour.cover_image) || '/assets/hero.svg'}
                 onError={onCardImageError(tour.cover_image)}

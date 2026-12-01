@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { LANG_HEADER, splitLocalePath } from '@/lib/locale';
 
-// Language URLs (see lib/locale.js): /ru is served by the plain home route,
-// with the language passed on in a request header. Only the home page has
-// language copies; any other /ka, /ru or /zh path falls through to a normal 404.
+// Language URLs (see lib/locale.js): /ru is served by the plain home route and
+// /ru/activities/<slug> by the plain trip route, with the language passed on
+// in a request header. Only the home page and the trip pages have language
+// copies; any other /ka, /ru or /zh path falls through to a normal 404.
 // (The old landing URLs such as /ski-lessons-gudauri, with or without a
 // language prefix, are permanent redirects to the trip pages: next.config.mjs.)
 //

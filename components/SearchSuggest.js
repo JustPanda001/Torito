@@ -15,6 +15,7 @@ import { searchTours } from '@/lib/search';
 import { useT } from '@/lib/i18n';
 import { localizeTour } from '@/lib/trip-translations';
 import { cardImage, onCardImageError } from '@/lib/cardImage';
+import { tripPath } from '@/lib/locale';
 
 let catalog = null;
 function loadCatalog() {
@@ -55,10 +56,10 @@ export default function SearchSuggest({ query, open, onPick, onSeeAll }) {
         return (
         <Link
           key={source.slug}
-          href={`/activities/${tour.slug}`}
+          href={tripPath(tour.slug, lang)}
           className="search-suggest-item"
           // mousedown, not click: the field's blur would close the list first
-          onMouseDown={(e) => { e.preventDefault(); onPick(`/activities/${tour.slug}`); }}
+          onMouseDown={(e) => { e.preventDefault(); onPick(tripPath(tour.slug, lang)); }}
         >
           <img src={cardImage(tour.cover_image) || '/assets/hero.svg'} onError={onCardImageError(tour.cover_image)} alt="" loading="lazy" />
           <span>

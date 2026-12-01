@@ -9,21 +9,36 @@ import { useT } from '@/lib/i18n';
 
 // Change the company name here (one place per page).
 const COMPANY = 'MTANI';
-const EMAIL = 'info@mtani.ge';
-const ENTITY = '[TODO: legal entity name, registration number and registered address]';
-const RETENTION = '[TODO: confirm how long account and booking data are kept]';
-const LAW = '[TODO: governing law and court]';
+const EMAIL = 'support@mtani.ge';
+const ENTITY = {
+  en: 'MTANI, Georgia. Email support@mtani.ge, WhatsApp +995 511 45 66 55.',
+  ka: 'MTANI, საქართველო. ელფოსტა: support@mtani.ge, WhatsApp: +995 511 45 66 55.',
+  ru: 'MTANI, Грузия. Эл. почта: support@mtani.ge, WhatsApp: +995 511 45 66 55.',
+  zh: 'MTANI，格鲁吉亚。电子邮件 support@mtani.ge，WhatsApp +995 511 45 66 55。',
+};
+const RETENTION = {
+  en: 'Booking data is kept as long as needed for the booking and as required by law.',
+  ka: 'დაჯავშნის მონაცემები ინახება იმ ვადით, რაც საჭიროა დაჯავშნისთვის და რასაც კანონი მოითხოვს.',
+  ru: 'Данные бронирования хранятся столько, сколько нужно для бронирования и требуется по закону.',
+  zh: '预订数据会在预订所需以及法律要求的期限内保存。',
+};
+const LAW = {
+  en: 'These terms are governed by the laws of Georgia, and any dispute is heard by the courts of Georgia.',
+  ka: 'ამ პირობებზე გამოიყენება საქართველოს კანონმდებლობა, ხოლო დავას განიხილავს საქართველოს სასამართლო.',
+  ru: 'К этим условиям применяется законодательство Грузии, а споры рассматриваются судами Грузии.',
+  zh: '本条款适用格鲁吉亚法律，任何争议由格鲁吉亚法院管辖。',
+};
 
 const SECTIONS = 12;
 
 export default function LegalPage() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const fill = (s) => s
     .replaceAll('{company}', COMPANY)
     .replaceAll('{email}', EMAIL)
-    .replaceAll('{entity}', ENTITY)
-    .replaceAll('{retentionTodo}', RETENTION)
-    .replaceAll('{law}', LAW);
+    .replaceAll('{entity}', ENTITY[lang] || ENTITY.en)
+    .replaceAll('{retentionTodo}', RETENTION[lang] || RETENTION.en)
+    .replaceAll('{law}', LAW[lang] || LAW.en);
   const k = (id) => fill(t(`legal.privacy.${id}`));
 
   return (

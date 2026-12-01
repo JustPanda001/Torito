@@ -42,7 +42,7 @@ import {
 import { sendBookingEmail } from '@/lib/bookingEmail';
 import { bookingQuestions, numberBounds } from '@/lib/bookingQuestions';
 import { packageSteps, packageExtra, packageAnswers } from '@/lib/packageBuilder';
-import { groupMax, groupsLimit } from '@/lib/groups';
+import { groupMax, capacityChecks } from '@/lib/groups';
 import { SITE_URL } from '@/lib/siteUrl';
 import { inSeason } from '@/lib/season';
 import { SAME_DAY_LEAD_MINUTES } from '@/lib/lessons';
@@ -504,7 +504,9 @@ export async function POST(request) {
  * Why this request cannot be taken, or null when it can. A timed booking
  * (lesson, snowmobile, paragliding) owns its slot outright; a trip is refused
  * once its date holds as many groups as "Groups at the same time" allows. Without booked_slots() in the
- * database this lets everything through, as before.
+ * database this lets everything through, as before. A lesson with its own
+ * limit per discipline (tours.slot_limits, e.g. 5 SKI + 5 SNOWBOARD) counts
+ * only bookings of this request's discipline, like bookings_capacity_guard.
  */
 async function alreadyTaken(supabase, row, tour, hours, days = 1) {
   if (row.kind === 'waitlist' || !row.wanted_date) return null;
@@ -526,13 +528,15 @@ async function alreadyTaken(supabase, row, tour, hours, days = 1) {
   const covered = Array.from({ length: Math.max(1, days) }, (_, k) => lastDay(row.wanted_date, k + 1));
 
   const { data: trip } = await supabase
-    .from('tours').select('slot_limit').eq('slug', row.tour_slug).maybeSingle();
-  const limit = groupsLimit(trip);
+    .from('tours').select('slot_limit, slot_limits').eq('slug', row.tour_slug).maybeSingle();
+  // the request's discipline (SKI / SNOWBOARD), when the trip counts them apart
+  const [{ match, limit }] = capacityChecks(trip, disciplineOf(row.answers));
   if (limit === Infinity) return null;
+  const counted = data.filter(match);
 
   if (row.lesson_time) {
     // a lesson holds every hour it covers (start + hours − 1)
-    const taken = covered.find((day) => spanFull(data.filter((r) => r.wanted_date === day), row.lesson_time, hours ?? 1, limit));
+    const taken = covered.find((day) => spanFull(counted.filter((r) => r.wanted_date === day), row.lesson_time, hours ?? 1, limit));
     if (!taken) return null;
     return covered.length > 1
       ? `Sorry — ${row.lesson_time} on ${taken} is already booked. Please pick other dates or another time.`
@@ -542,7 +546,7 @@ async function alreadyTaken(supabase, row, tour, hours, days = 1) {
   // a trip's date takes `limit` groups, whatever their size. booked_slots()
   // returns one row per (date, time, hours) with a `bookings` count, so the
   // groups are the sum of those counts, not the number of rows.
-  const groups = sameDay.reduce((n, r) => n + (Number(r.bookings) || 1), 0);
+  const groups = sameDay.filter(match).reduce((n, r) => n + (Number(r.bookings) || 1), 0);
   return groups >= limit
     ? 'Sorry — that date is fully booked. Please pick another.'
     : null;

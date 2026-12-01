@@ -33,6 +33,7 @@ import { itineraryMode } from '@/lib/itinerary';
 import { filled } from '@/lib/filled';
 import { useT } from '@/lib/i18n';
 import { localizeTour } from '@/lib/trip-translations';
+import { localizedPath } from '@/lib/locale';
 import { hourlyRates, groupRates, lowestPerPerson } from '@/lib/lessons';
 import PackageBuilder from '@/components/PackageBuilder';
 import { packageSteps, defaultChoices } from '@/lib/packageBuilder';
@@ -258,7 +259,7 @@ export default function TourPage({ params }) {
       <main className={`detail-page${bookable ? '' : ' off-season'}`} aria-hidden={!bookable || undefined}>
 
         <nav className="crumbs">
-          <Link href="/">{t('trip.crumbHome')}</Link><span>/</span>
+          <Link href={localizedPath('/', lang)}>{t('trip.crumbHome')}</Link><span>/</span>
           <Link href="/activities">{t('trip.crumbCatalog')}</Link><span>/</span>
           <span className="here">{name}</span>
         </nav>
