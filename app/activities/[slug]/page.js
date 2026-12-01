@@ -57,7 +57,7 @@ const Icon = ({ children }) => (
 // blur with a short note, a way back and a way to the winter trips.
 const OFF_SEASON = {
   en: ['Not available right now', 'This trip is out of season. Have a look at what winter has to offer.', 'Back', 'See what winter offers'],
-  ka: ['ახლა მიუწვდომელია', 'ეს ტური ახლა სეზონს გარეთაა. ნახე, რას გთავაზობს ზამთარი.', 'უკან', 'ნახე ზამთრის შეთავაზებები'],
+  ka: ['ახლა მიუწვდომელია', 'ეს ტური ახლა სეზონს გარეთაა. ნახეთ, რას გთავაზობთ ზამთარი.', 'უკან', 'ნახეთ ზამთრის შეთავაზებები'],
   ru: ['Сейчас недоступно', 'Этот тур сейчас не в сезоне. Посмотрите, что предлагает зима.', 'Назад', 'Что есть зимой'],
   zh: ['暂不开放', '该行程目前不在季节内。看看冬季有哪些活动吧。', '返回', '查看冬季活动'],
 };
