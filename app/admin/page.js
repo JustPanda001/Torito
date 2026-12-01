@@ -59,8 +59,8 @@ import { parseCoord, parsePair } from '@/lib/coords';
 import { cardImage, onCardImageError } from '@/lib/cardImage';
 import { TOURS, INCLUDED, EXCLUDED } from '@/lib/tours-data';
 
-// A demo trip from lib/tours-data.js (shown on the site while the database has
-// no row with its slug) in the shape of a tours row, so the admin form can fill
+// A demo trip from lib/tours-data.js (not shown on the site once the database
+// has published trips) in the shape of a tours row, so the admin form can fill
 // itself from it and "Add tour" stores it. What the page shows is kept: the
 // long title and long duration become the columns the page reads.
 function demoAsRow(t) {
@@ -116,7 +116,7 @@ const LESSON_FIELDS = new Set([
 // [section title, note, field names] — the form is built from this, so the
 // order here is the order of the page it produces
 const SECTIONS = [
-  ['The basics', 'Title and category decide everything else', ['title', 'category', 'subtype', 'slug', 'subtitle', 'price']],
+  ['The basics', 'Title and category decide everything else', ['title', 'category', 'subtype', 'slug', 'subtitle', 'price', 'price_label']],
   ['The facts panel', 'The list beside the photos on the trip page', ['distance', 'duration', 'difficulty', 'slot_limit', 'spots_left', 'elevation_gain', 'season', 'season_from', 'season_to', 'stay', 'languages', 'badge']],
   ['Getting there', 'The grid under "About this trip"', ['departure_point', 'departure_time', 'return_info', 'transport', 'group_size', 'walking_per_day']],
   ['On the map', 'Drives the little map and the weather tile', ['region', 'lat', 'lng', 'strava']],
@@ -135,6 +135,9 @@ const FIELDS = [
   ['lng', 'Longitude', { placeholder: `42.7280 or 42°43'40.8"E` }],
   ['strava', 'Strava route', { wide: true, placeholder: 'https://www.strava.com/routes/123456789', hint: 'Optional. A public route or activity — its map and elevation replace the plain map' }],
   ['price', 'Price per person', { type: 'number', min: 0, placeholder: '890' }],
+  // shown instead of a lari price; the trip is then booked as a request with
+  // no total and the guide confirms the final price
+  ['price_label', 'Price shown as (optional, e.g. $1,700 – $2,500)', { wide: true, placeholder: '$1,700 – $2,500 per person', hint: 'Leave empty for a normal price. When filled in, this text replaces the lari price on the trip page and in the booking window, no total is worked out, and the emails say your guide confirms the final price' }],
   ['distance', 'Distance', { placeholder: '58 km' }],
   ['duration', 'Duration', { placeholder: '4 days' }],
   // team-only: never shown on the trip page. How many separate bookings one
@@ -482,6 +485,7 @@ export default function AdminPage() {
     row.title = String(row.title ?? '').trim();
     row.spots_left = row.spots_left === '' ? null : Number(row.spots_left);
     row.price = row.price === '' ? null : Number(row.price);
+    row.price_label = String(row.price_label ?? '').trim() || null;
 
     // options: drop half-written rows; the cheapest one becomes the service's
     // own price, so anything still reading tour.price shows "from" that
@@ -1023,16 +1027,17 @@ export default function AdminPage() {
             </div>
           ))}
           {(() => {
-            // demo trips the site still shows from lib/tours-data.js because the
-            // database has no row with their slug; copying one in makes it editable
+            // demo trips from lib/tours-data.js the database has no row for. The
+            // site does not show them while the database has published trips;
+            // copying one in makes it a real, editable trip
             const have = new Set(tours.map((t) => t.slug));
             const demos = TOURS.filter((t) => t.demo && !have.has(t.slug) && matchesListFilter(t, listFilter));
             if (!demos.length) return null;
             return (
               <>
                 <p className="form-note">
-                  On the site but not in the database yet (built-in demo trips). Copy one into the form
-                  and press Add tour to make it editable; the saved trip then replaces the demo.
+                  Built-in demo trips, not in the database and not shown on the site. Copy one into the form
+                  and press Add tour to put it on the site as an editable trip.
                 </p>
                 {demos.map((t) => (
                   <div className="admin-row" key={t.slug}>

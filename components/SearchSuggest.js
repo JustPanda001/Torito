@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
-import { TOURS, withDemos } from '@/lib/tours-data';
+import { TOURS } from '@/lib/tours-data';
 import { categoryOf, isOffered } from '@/lib/catalog';
 import { searchTours } from '@/lib/search';
 import { useT } from '@/lib/i18n';
@@ -20,7 +20,9 @@ let catalog = null;
 function loadCatalog() {
   if (!catalog) {
     catalog = supabase.from('tours').select('*').eq('published', true)
-      .then(({ data, error }) => (!error && data?.length ? withDemos(data) : TOURS).filter(isOffered))
+      // the database is the catalogue; the static list only stands in when it
+      // is unreachable or has nothing published
+      .then(({ data, error }) => (!error && data?.length ? data : TOURS).filter(isOffered))
       .catch(() => TOURS.filter(isOffered));
   }
   return catalog;

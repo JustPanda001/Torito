@@ -25,7 +25,7 @@ import DialSelect from './DialSelect';
 import { answersComplete, bookingQuestions, initialAnswer, numberBounds, packAnswers } from '@/lib/bookingQuestions';
 import { requiredItems } from '@/lib/requiredItems';
 import { isBookable } from '@/lib/bookable';
-import { bookingTitle, bookingTotal, hourlyRate, unitPrice } from '@/lib/pricing';
+import { bookingTitle, bookingTotal, hourlyRate, priceLabel, priceLabelText, unitPrice } from '@/lib/pricing';
 import { packageSteps, packageAnswers } from '@/lib/packageBuilder';
 import { groupMax } from '@/lib/groups';
 import '@/app/styles/lesson-pricing.css';
@@ -160,6 +160,8 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   const tripName = view.full_title || view.title;
 
   const price = unitPrice(tour, option);
+  // a range or "on request": no lari total is shown or sent, the guide names the price
+  const label = priceLabel(tour);
   // one booking is one group: at most the group size, or the spots left if fewer
   const seats = Math.min(tour.spots_left ?? Infinity, groupMax(tour));
   const full = seats === 0;
@@ -327,7 +329,7 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
           // the server checks these and works the price out again itself
           hours: rates ? hours : null,
           days: daysQ ? days : null,
-          total: requestKind === 'waitlist' ? null : total,
+          total: requestKind === 'waitlist' || label ? null : total,
           lesson_time: timeQ ? time : null,
           skill_level: builtInLessonQs ? level : null,
           lesson_type: builtInLessonQs ? kind : null,
@@ -567,8 +569,11 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
                   <div className="bm-line" key={label}><span>{label}</span><span>{value}</span></div>
                 ))}
                 {cleanNotes(notes) && <div className="bm-line"><span>{t('booking.notesLabel')}</span><span>{cleanNotes(notes)}</span></div>}
-                <div className="bm-line bm-grand"><span>{t('booking.total')}</span><span><CountUp value={total} format={money} /></span></div>
+                {label
+                  ? <div className="bm-line bm-grand"><span>{t('fact.price')}</span><span>{priceLabelText(label, t)}</span></div>
+                  : <div className="bm-line bm-grand"><span>{t('booking.total')}</span><span><CountUp value={total} format={money} /></span></div>}
               </div>
+              {label && <p className="bm-hint">{t('trip.priceConfirmGuide')}</p>}
               <PayNotes weather={flies} />
               <Receipt receipt={receipt} email={profile?.email} auto={tour.auto_confirm === true} />
             </>
@@ -886,6 +891,13 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
               )}
 
               <section className="bm-section bm-total">
+                {label ? (
+                  <>
+                    <div className="bm-line bm-grand"><span>{t('fact.price')}</span><span>{priceLabelText(label, t)}</span></div>
+                    <p className="bm-hint">{t('trip.priceConfirmGuide')}</p>
+                  </>
+                ) : (
+                  <>
                 <div className="bm-line">
                   {rates
                     ? <span>{money(rate)} × {hours} {hoursWord}{daysQ && days > 1 ? ` × ${t(`cal.days${pluralForm(lang, days)}`, { n: days })}` : ''}</span>
@@ -896,6 +908,8 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
                 </div>
                 <div className="bm-line bm-grand"><span>{t('booking.total')}</span><span>{money(total)}</span></div>
                 <p className="bm-hint">{t('booking.priceNote')}</p>
+                  </>
+                )}
                 <PayNotes weather={flies} />
               </section>
 
@@ -915,7 +929,8 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
                             : !questionsOk ? t('booking.answerRequired')
                               : !profileReady ? t('booking.checkingAccount')
                                 : !phoneOk ? t('booking.addPhone')
-                                  : t('booking.requestPlaces', { n: people, places: placesWord, total: money(total) })}
+                                  : label ? t('booking.requestPlacesNoTotal', { n: people, places: placesWord })
+                                    : t('booking.requestPlaces', { n: people, places: placesWord, total: money(total) })}
               </button>
               {failed && <p className="bm-note error" role="alert">{failed}</p>}
             </>

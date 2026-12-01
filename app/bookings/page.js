@@ -111,7 +111,7 @@ function CancelBlock({ b, onCancelled }) {
   );
 }
 
-function BookingCard({ b, onCancelled }) {
+function BookingCard({ b, trips, onCancelled }) {
   const { t, lang } = useT();
   const waitlist = b.kind === 'waitlist';
   const status = b.status in STATUS_KEY ? b.status : 'new';
@@ -123,7 +123,11 @@ function BookingCard({ b, onCancelled }) {
   const when = [range, b.lesson_time].filter(Boolean).join(' · ');
   const requested = formatCreated(b.created_at, lang);
   // the stored title is English; show the translated one when we know the trip
-  const found = b.tour_slug ? findTour(b.tour_slug) : null;
+  // The trip as the database has it now (title and photo edited in admin), so
+  // the card never shows the old static copy. lib/tours-data.js only stands in
+  // when the trips could not be read at all (trips === null).
+  const found = !b.tour_slug ? null
+    : trips ? (trips.get(b.tour_slug) ?? null) : findTour(b.tour_slug);
   // full_title ('Gudauri Snowmobile Ride'), not the short card title ('Gudauri')
   const loc = found ? localizeTour(found, lang) : null;
   const title = loc?.full_title || b.tour_title || loc?.title || b.tour_slug;
@@ -164,6 +168,8 @@ export default function BookingsPage() {
   // checking | out | error | ready
   const [state, setState] = useState('checking');
   const [rows, setRows] = useState([]);
+  // slug -> database row of each booked trip; null if they could not be read
+  const [trips, setTrips] = useState(() => new Map());
   const userIdRef = useRef(null);
 
   // The customer just cancelled this one: show it as cancelled, and count that
@@ -187,6 +193,18 @@ export default function BookingsPage() {
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
+      // read the booked trips before showing the list, so each card paints
+      // once with its current title and photo
+      const slugs = [...new Set((data ?? []).map((b) => b.tour_slug).filter(Boolean))];
+      let found = new Map();
+      if (slugs.length) {
+        const { data: tours, error: toursError } = await supabase
+          .from('tours')
+          .select('slug,title,full_title,cover_image,gallery')
+          .in('slug', slugs);
+        found = toursError ? null : new Map((tours ?? []).map((r) => [r.slug, r]));
+      }
+      setTrips(found);
       setRows(data ?? []);
       setState('ready');
       // looking at the list is what clears the "!" on My bookings
@@ -257,7 +275,7 @@ export default function BookingsPage() {
                 <>
                   <h2 className="mybk-heading">{t('bookings.upcoming')}</h2>
                   <div className="mybk-list">
-                    {upcoming.map((b) => <BookingCard key={b.id} b={b} onCancelled={onCancelled} />)}
+                    {upcoming.map((b) => <BookingCard key={b.id} b={b} trips={trips} onCancelled={onCancelled} />)}
                   </div>
                 </>
               )}
@@ -266,7 +284,7 @@ export default function BookingsPage() {
                 <>
                   <h2 className="mybk-heading">{t('bookings.past')}</h2>
                   <div className="mybk-list">
-                    {past.map((b) => <BookingCard key={b.id} b={b} onCancelled={onCancelled} />)}
+                    {past.map((b) => <BookingCard key={b.id} b={b} trips={trips} onCancelled={onCancelled} />)}
                   </div>
                 </>
               )}

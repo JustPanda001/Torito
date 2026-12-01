@@ -19,8 +19,10 @@ import FavoriteButton from '@/components/FavoriteButton';
 import Stars from '@/components/Stars';
 import ReviewModal from '@/components/ReviewModal';
 import { findTour, fromRow } from '@/lib/tours-data';
+import { useServerTrip } from '@/components/ServerTrip';
 import { money } from '@/lib/season';
 import { isBookable } from '@/lib/bookable';
+import { priceLabel, priceLabelText } from '@/lib/pricing';
 import { creditsFor } from '@/lib/photo-credits';
 import { isLesson, isTimed } from '@/lib/lessons';
 import { tourOptions, compareRows, cellKind } from '@/lib/options';
@@ -83,18 +85,24 @@ function OffSeason({ lang }) {
 export default function TourPage({ params }) {
   const { slug } = use(params);
   const { t, lang } = useT();
-  // the placeholder renders immediately so the page is never blank, then the
-  // database row replaces it — a trip added in the admin panel only exists there
-  const [tour, setTour] = useState(() => findTour(slug));
-  // false until the database has answered (or failed); a trip that only
-  // exists there shows a loading state, not "not found", until then
-  const [checked, setChecked] = useState(false);
+  // The server layout already read the trip (components/ServerTrip.js), so the
+  // first paint is the database row. The static copy in lib/tours-data.js is
+  // never painted first: it used to show old photos, season and price for a
+  // moment and then swap to the real ones. It only stands in when the
+  // database has no published trips at all, or cannot be reached.
+  const server = useServerTrip();
+  const fromServer = () => (server?.row ? fromRow(server.row) : server?.empty ? findTour(slug) : null);
+  const [tour, setTour] = useState(fromServer);
+  // false until the database has answered (or failed); until then the page
+  // shows a neutral loading state, not "not found" and not stale content
+  const [checked, setChecked] = useState(() => server !== undefined);
 
   useEffect(() => {
+    // answered on the server: nothing to ask, nothing to swap
+    if (server !== undefined) { setTour(fromServer()); setChecked(true); return undefined; }
     let alive = true;
-    const local = findTour(slug);
     setChecked(false);
-    setTour(local);
+    setTour(null);
     (async () => {
       const { data, error } = await supabase
         .from('tours')
@@ -104,23 +112,23 @@ export default function TourPage({ params }) {
         .maybeSingle();
       if (!alive) return;
       if (data) { setTour(fromRow(data)); setChecked(true); return; }
-      // database unreachable: the static copy (if any) stands
-      if (error || !local) { if (!local) setTour(null); setChecked(true); return; }
-      // No published row. A static demo trip stays (the catalogue adds those
-      // next to the database rows); any other static trip is only a fallback
-      // for an empty database, so it goes once the database has published trips.
-      if (!local.demo) {
-        const { count, error: countError } = await supabase
-          .from('tours')
-          .select('slug', { count: 'exact', head: true })
-          .eq('published', true);
-        if (!alive) return;
-        if (!countError && count > 0) setTour(null);
-      }
+      // database unreachable: the static copy (if any) is the best answer left
+      if (error) { setTour(findTour(slug)); setChecked(true); return; }
+      // No published row. The static copy is only the catalogue of an empty
+      // database; once it has published trips, a missing row means the trip
+      // was removed or unpublished in admin and must not come back.
+      const { count, error: countError } = await supabase
+        .from('tours')
+        .select('slug', { count: 'exact', head: true })
+        .eq('published', true);
+      if (!alive) return;
+      setTour(!countError && count > 0 ? null : findTour(slug));
       setChecked(true);
     })();
     return () => { alive = false; };
-  }, [slug]);
+    // `server` is fixed per slug (the layout renders again for each slug)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, server]);
   const router = useRouter();
   const pathname = usePathname();
   const [booking, setBooking] = useState(false);
@@ -324,7 +332,10 @@ export default function TourPage({ params }) {
                 <Icon>{ICONS.clock}</Icon>
                 <span className="fact-label">{t('fact.price')}</span>
                 <span className="fact-value">
-                  {hourlyRates(tour)
+                  {priceLabel(tour)
+                    // a range or "on request": shown as the admin typed it, no lari total
+                    ? <>{priceLabelText(priceLabel(tour), t)}<small className="price-note">{t('trip.priceConfirmGuide')}</small></>
+                    : hourlyRates(tour)
                     ? t('trip.pricePerHour', { price: money(hourlyRates(tour)[0]) })
                     // priced by group size: "from" the cheapest price per person
                     : groupRates(tour)
@@ -352,7 +363,7 @@ export default function TourPage({ params }) {
                     <span className="opt-body">
                       <span className="opt-top">
                         <strong>{o.name}</strong>
-                        <span className="opt-price">{money(o.price)}</span>
+                        {!priceLabel(tour) && <span className="opt-price">{money(o.price)}</span>}
                       </span>
                       {o.duration && <span className="opt-dur">{o.duration}</span>}
                       {o.note && <span className="opt-note">{o.note}</span>}
@@ -496,10 +507,12 @@ export default function TourPage({ params }) {
                       })}
                     </tr>
                   ))}
+                  {!priceLabel(tour) && (
                   <tr className="cmp-price">
                     <th scope="row">{t('trip.pricePerPerson')}</th>
                     {options.map((o) => <td key={o.name} className={chosen === o ? 'on' : ''}>{money(o.price)}</td>)}
                   </tr>
+                  )}
                 </tbody>
               </table>
             </div>

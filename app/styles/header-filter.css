@@ -51,6 +51,15 @@
 .filters-wrap.instant .filters-clip{transition:none}
 .filter-toggle .filter-chev{transition:transform .24s ease-out;flex-shrink:0}
 .filter-toggle[aria-expanded="true"] .filter-chev{transform:rotate(180deg)}
+/* roll-up button at the bottom-right of the panel */
+.filters-foot{display:flex;justify-content:flex-end;margin-top:10px}
+.filters-hide{
+  display:inline-flex;align-items:center;gap:6px;
+  border:0;background:none;padding:6px 4px;cursor:pointer;
+  font:inherit;font-size:14px;font-weight:600;color:var(--ink-soft);
+}
+.filters-hide:hover{color:var(--ink)}
+.filters-hide:focus-visible{outline:3px solid var(--green-300);outline-offset:2px;border-radius:8px}
 @media (prefers-reduced-motion:reduce){
   .filters-wrap,.filters-clip,.filter-toggle .filter-chev{transition:none}
 }

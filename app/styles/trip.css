@@ -55,3 +55,6 @@
   flex-shrink:0;width:64px;height:64px;border-radius:18px;display:grid;place-items:center;
   background:var(--green-50);color:var(--text-green,var(--green-700));
 }
+
+/* a price shown as a range / "on request", with the line under it */
+.price-note{display:block;margin-top:2px;font-size:12.5px;font-weight:400;line-height:1.35;color:var(--ink-soft)}

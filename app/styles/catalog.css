@@ -27,3 +27,19 @@
 @media (max-width:900px){
   .tour-side .tour-status,.tour-side .tour-unavailable,.tour-side .tour-btn{margin-top:0}
 }
+
+/* listing placeholders while the database is asked: neutral blocks shaped like
+   a card, so nothing stale (static photos, old prices) is ever painted first */
+.tour-skeletons{display:flex;flex-direction:column;gap:16px}
+.tour-card.tour-skeleton{grid-template-columns:232px minmax(0,1fr);cursor:default}
+.tour-card.tour-skeleton:hover{box-shadow:0 2px 10px rgba(47,74,85,.07);transform:none}
+.tour-skeleton .sk-photo{display:block;aspect-ratio:4/3;border-radius:var(--radius);background:var(--blue-50)}
+.tour-skeleton .sk-lines{display:flex;flex-direction:column;gap:12px;padding-top:6px}
+.tour-skeleton .sk-lines span{display:block;height:14px;border-radius:7px;background:var(--line);width:70%}
+.tour-skeleton .sk-lines span:first-child{height:20px;width:55%}
+.tour-skeleton .sk-lines span:last-child{width:40%}
+.tour-skeleton .sk-photo,.tour-skeleton .sk-lines span{animation:skPulse 1.4s ease-in-out infinite}
+@keyframes skPulse{0%,100%{opacity:1}50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.tour-skeleton .sk-photo,.tour-skeleton .sk-lines span{animation:none}}
+@media (max-width:900px){.tour-card.tour-skeleton{grid-template-columns:180px minmax(0,1fr);gap:18px}}
+@media (max-width:560px){.tour-card.tour-skeleton{grid-template-columns:1fr}}

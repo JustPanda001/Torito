@@ -34,7 +34,7 @@ import { bookingRef } from '@/lib/bookingRef';
 import { isBookable } from '@/lib/bookable';
 import { TOURS } from '@/lib/tours-data';
 import { tourOptions } from '@/lib/options';
-import { bookingTitle, bookingTotal, findOption, unitPrice } from '@/lib/pricing';
+import { bookingTitle, bookingTotal, findOption, priceLabel, unitPrice } from '@/lib/pricing';
 import {
   HOURS_ANSWER, hourlyRates, groupRates, lessonHours, validHours, timeQuestion, spanFull, fitsDay,
   DAYS_ANSWER, lessonDays, validDays, isLesson,
@@ -131,9 +131,9 @@ async function overLimit(supabase, userId) {
  * { error, status } to answer with.
  *
  * A published row in the database wins. With no such row the static list is
- * trusted only for its `demo` trips (the catalogue shows those next to the
- * database rows) or when the database has no published trips at all (the
- * site's fallback for an empty database). Anything else is unknown. If the
+ * trusted only when the database has no published trips at all (the site's
+ * fallback for an empty database); `demo` trips are no exception, or one
+ * unpublished in admin could still be booked. Anything else is unknown. If the
  * database cannot be asked, nothing is guessed: the visitor is told to retry.
  * Runs as the visitor, so "published tours are public" is what they can see.
  */
@@ -151,7 +151,6 @@ async function findTrip(supabase, slug) {
 
   const local = TOURS.find((t) => t.slug === slug);
   if (!local) return unknown;
-  if (local.demo) return { trip: local };
 
   const { count, error: countError } = await supabase
     .from('tours').select('slug', { count: 'exact', head: true }).eq('published', true);
@@ -341,9 +340,12 @@ export async function POST(request) {
   }
 
   // A trip with no price set (or a waitlist) has no total, rather than a
-  // made-up 0. Rounded to cents so float noise never reaches the row.
+  // made-up 0. Rounded to cents so float noise never reaches the row. A trip
+  // with a "Price shown as" label (a range, or on request) is a request with
+  // no total at all: the guide confirms the final price.
+  const label = priceLabel(trip);
   const unit = unitPrice(trip, option);
-  const priced = kind !== 'waitlist'
+  const priced = kind !== 'waitlist' && !label
     && (rates != null || groupTable != null || steps != null || (unit != null && unit !== '' && Number.isFinite(Number(unit))));
   const total = priced ? Math.round(bookingTotal(trip, option, people, hours, pkg, days) * 100) / 100 : null;
   if (total != null && Number.isFinite(body.total) && body.total !== total) {
@@ -453,6 +455,8 @@ export async function POST(request) {
   const record = {
     ...row, id: saved.id, ref, status: saved.status ?? 'new', created_at: saved.created_at, category: trip.category ?? null,
     trip_title: clean(bookingTitle(trip, null), 200), option: option?.name ?? null, notes,
+    // a trip priced as a range / on request: no total, the label says why
+    price_label: label,
     // the request email adds the weather note for flights
     weather: weatherDependent(trip),
   };
@@ -593,6 +597,7 @@ function lines(row) {
   for (const [label, value] of Object.entries(row.answers ?? {})) out.push(`${label}: ${value}`);
   if (row.confirmed_items?.length) out.push(`Confirmed kit: ${row.confirmed_items.join(', ')}`);
   if (row.total != null) out.push(`Total: ${row.total} GEL`);
+  else if (row.price_label) out.push(`Price: ${row.price_label} (final price to be confirmed with the guide)`);
   if (row.name) out.push(`Name: ${row.name}`);
   if (row.email) out.push(`Email: ${row.email}`);
   if (row.phone) out.push(`Phone: ${row.phone}`);
@@ -616,7 +621,13 @@ async function appendToSheet(row) {
     headers: { 'Content-Type': 'application/json' },
     // the secret is what stops anyone who finds the deployment URL from
     // writing rows into the sheet
-    body: JSON.stringify({ secret: SHEETS_WEBHOOK_SECRET ?? '', ...row, created_at: row.created_at ?? new Date().toISOString() }),
+    // a price-on-request trip has no total: the sheet's Total cell shows the label
+    body: JSON.stringify({
+      secret: SHEETS_WEBHOOK_SECRET ?? '',
+      ...row,
+      ...(row.total == null && row.price_label ? { total: `${row.price_label} (on request)` } : {}),
+      created_at: row.created_at ?? new Date().toISOString(),
+    }),
   });
 
   // A misconfigured web app does not fail: "Who has access" set to anything

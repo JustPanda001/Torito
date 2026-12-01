@@ -1,50 +1,39 @@
-// Server-side check that the trip exists, so an unknown slug gets a real 404
-// instead of a 200 page that says "not found" after loading.
+// Server side of the trip page: reads the trip from the database before
+// anything is sent, so
+//  - an unknown slug gets a real 404 instead of a 200 page that says "not
+//    found" after loading, and
+//  - the first paint is the database row (handed to the client page through
+//    ServerTripProvider), never the placeholder copy in lib/tours-data.js that
+//    used to show first and then swap to the real photos, text and price.
 //
-// Rules (they mirror the catalogue in app/activities/page.js, which shows
-// published database rows plus only the `demo` placeholders, or the whole
-// static list when the database has nothing published):
+// Rules (they mirror the catalogue in app/activities/page.js, which shows the
+// published database rows, or the static list only when the database has
+// nothing published):
 //  - a published database row exists        -> show it
-//  - no row, static demo trip               -> show it
-//  - no row, static non-demo trip           -> 404 only if the database has
-//                                              published trips (otherwise the
-//                                              static catalogue is in use)
-//  - database unreachable / not configured  -> show the page; the client page
+//  - no row, the database has published trips -> 404 (removed or unpublished
+//                                              in admin; the static copy of
+//                                              it must not come back)
+//  - no row, the database has none          -> the static trip, if there is one
+//  - database unreachable / not configured  -> render; the client page asks the
+//                                              database itself and only then
 //                                              falls back to the static list
-//                                              and reports unknown slugs itself
 // The request runs as the anon user, so only published rows can come back.
 
 import { notFound } from 'next/navigation';
 import { TOURS } from '@/lib/tours-data';
 import { SITE_NAME, OG_IMAGE } from '@/lib/seo';
-
-// array of rows, or null when the database could not be reached
-async function rest(query) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  try {
-    const res = await fetch(`${url}/rest/v1/tours?${query}`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
+import { publishedTrip, hasPublishedTrips } from '@/lib/serverTours';
+import { ServerTripProvider } from '@/components/ServerTrip';
 
 // Title, description and first photo of the trip for search results and link
-// previews. English only (trip translations happen in the browser). Falls back
-// to the static list, then to the site defaults.
+// previews. English only (trip translations happen in the browser). The static
+// list only stands in when the database is unreachable or empty.
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const rows = await rest(
-    `select=title,subtitle,summary,cover_image,gallery&published=eq.true&slug=eq.${encodeURIComponent(slug)}&limit=1`,
-  );
-  const trip = (rows && rows[0]) || TOURS.find((t) => t.slug === slug);
+  const row = await publishedTrip(slug);
+  const trip = row || (row === undefined || (await hasPublishedTrips()) === false
+    ? TOURS.find((t) => t.slug === slug)
+    : null);
   if (!trip) return {};
   const title = trip.title + (trip.subtitle ? ` — ${trip.subtitle}` : '');
   const text = (trip.summary || '').replace(/\s+/g, ' ').trim();
@@ -63,14 +52,14 @@ export async function generateMetadata({ params }) {
 
 export default async function TripLayout({ children, params }) {
   const { slug } = await params;
-  const rows = await rest(`select=slug&published=eq.true&slug=eq.${encodeURIComponent(slug)}&limit=1`);
-  if (rows === null || rows.length) return children;
+  const row = await publishedTrip(slug);
+  // database unreachable: the client page asks again itself
+  if (row === undefined) return children;
+  if (row) return <ServerTripProvider value={{ row, empty: false }}>{children}</ServerTripProvider>;
 
-  const local = TOURS.find((t) => t.slug === slug);
-  if (!local) notFound();
-  if (local.demo) return children;
-
-  const any = await rest('select=slug&published=eq.true&limit=1');
-  if (any && any.length) notFound();
-  return children;
+  if (!TOURS.some((t) => t.slug === slug)) notFound();
+  const any = await hasPublishedTrips();
+  if (any) notFound();
+  if (any === null) return children;
+  return <ServerTripProvider value={{ row: null, empty: true }}>{children}</ServerTripProvider>;
 }

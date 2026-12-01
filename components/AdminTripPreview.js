@@ -22,6 +22,7 @@ import { filled } from '@/lib/filled';
 import { bookingQuestions, numberBounds, initialAnswer } from '@/lib/bookingQuestions';
 import { useT } from '@/lib/i18n';
 import { hourlyRates, groupRates, lowestPerPerson } from '@/lib/lessons';
+import { priceLabel, priceLabelText } from '@/lib/pricing';
 
 const CANVAS_WIDTH = 560;
 const GAP = '…';
@@ -29,7 +30,7 @@ const GAP = '…';
 // which preview block a form field lands in
 export const FIELD_BLOCK = {
   title: 'top', subtitle: 'top', badge: 'top', category: 'top', subtype: 'top', region: 'top', slug: 'top',
-  price: 'facts', distance: 'facts', duration: 'facts', difficulty: 'facts', capacity: 'facts', slot_limit: 'facts',
+  price: 'facts', price_label: 'facts', distance: 'facts', duration: 'facts', difficulty: 'facts', capacity: 'facts', slot_limit: 'facts',
   spots_left: 'facts', elevation_gain: 'facts', season: 'facts', season_from: 'facts', season_to: 'facts',
   stay: 'facts', languages: 'facts',
   departure_point: 'about', departure_time: 'about', return_info: 'about', transport: 'about',
@@ -199,10 +200,12 @@ export default function AdminTripPreview({ row, focus, block }) {
                 <span className="fact-value">{filled(value) ? value : GAP}</span>
               </li>
             ))}
-            <li className={hit('price').trim()}>
+            <li className={hit('price', 'price_label').trim()}>
               <span className="fact-label">{t('fact.price')}</span>
               <span className="fact-value">
-                {hourlyRates(tour)
+                {priceLabel(tour)
+                  ? <>{priceLabelText(priceLabel(tour), t)}<small className="price-note">{t('trip.priceConfirmGuide')}</small></>
+                  : hourlyRates(tour)
                   ? t('trip.pricePerHour', { price: money(hourlyRates(tour)[0]) })
                   : groupRates(tour)
                     ? t('trip.priceFromPer', { price: money(lowestPerPerson(groupRates(tour))) })
@@ -220,7 +223,7 @@ export default function AdminTripPreview({ row, focus, block }) {
                   <span className="opt-body">
                     <span className="opt-top">
                       <strong>{o.name}</strong>
-                      <span className="opt-price">{money(o.price)}</span>
+                      {!priceLabel(tour) && <span className="opt-price">{money(o.price)}</span>}
                     </span>
                     {o.duration && <span className="opt-dur">{o.duration}</span>}
                     {o.note && <span className="opt-note">{o.note}</span>}

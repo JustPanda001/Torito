@@ -2,8 +2,9 @@
 
 // The activity listing.
 //
-// Placeholder trips render immediately so the page is never blank, then the
-// database rows replace them if any exist.
+// Neutral placeholder cards render while the database is asked, then its
+// published rows. The static list in lib/tours-data.js is only used when the
+// database is unreachable or has nothing published.
 
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -14,7 +15,7 @@ import TourCard from '@/components/TourCard';
 import DateFilter from '@/components/DateFilter';
 import FilterIcon from '@/components/FilterIcon';
 import '@/app/styles/header-filter.css';
-import { TOURS, withDemos } from '@/lib/tours-data';
+import { TOURS } from '@/lib/tours-data';
 import { seasonCovers } from '@/lib/season';
 import { supabase } from '@/lib/supabaseClient';
 import { useT } from '@/lib/i18n';
@@ -50,7 +51,10 @@ function ToursListing() {
   // ?type=… narrows inside the category, e.g. the winter cards on the home page
   const wantedType = params.get('type') ?? '';
 
-  const [tours, setTours] = useState(TOURS);
+  // null while the database is being asked: the listing shows neutral
+  // placeholder cards, never the static list (its old photos and prices used
+  // to flash before the real catalogue replaced them)
+  const [tours, setTours] = useState(null);
   // Favorites always opens with no filters, even if a link carries ?cat=
   const [category, setCategory] = useState(!savedOnly && CHIPS.some(([k]) => k === wanted) ? wanted : 'all');
   const [range, setRange] = useState({ from: null, to: null });
@@ -62,6 +66,10 @@ function ToursListing() {
   // `filtersInstant` stops that first decision from animating.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filtersInstant, setFiltersInstant] = useState(true);
+  // the roll-up button inside the panel hands focus back to the toggle, so a
+  // keyboard user is not left on a control that has just been hidden
+  const toggleRef = useRef(null);
+  const hideFilters = () => { setFiltersOpen(false); toggleRef.current?.focus(); };
   useEffect(() => {
     setFiltersOpen(window.matchMedia('(min-width: 701px)').matches);
     const id = requestAnimationFrame(() => requestAnimationFrame(() => setFiltersInstant(false)));
@@ -108,16 +116,17 @@ function ToursListing() {
         .select('*')
         .eq('published', true)
         .order('created_at', { ascending: false });
-
-      // nothing published yet, or the database is unreachable — the
-      // placeholders already on screen are a better answer than an error
-      if (!alive || error || !data?.length) return;
-      setTours(withDemos(data));
-    })();
+      if (!alive) return;
+      // the database is the catalogue. Only when it is unreachable or has
+      // nothing published does the static list stand in (it can never add
+      // a trip that was removed or unpublished in admin).
+      setTours(!error && data?.length ? data : TOURS);
+    })().catch(() => { if (alive) setTours(TOURS); });
     return () => { alive = false; };
   }, []);
 
-  const filtered = useMemo(() => tours.filter((tour) => (
+  const loading = tours === null;
+  const filtered = useMemo(() => (tours ?? []).filter((tour) => (
     isOffered(tour)
     && (category === 'all' || categoryOf(tour) === category)
     && matchesSubFilter(tour, category, sub)
@@ -149,7 +158,7 @@ function ToursListing() {
             {query ? t('listing.searchTitle', { q: query })
               : savedOnly ? t('saved.title') : t('listing.title')}
           </h1>
-          <p className="listing-count">{t('listing.count', { n: shown.length })}</p>
+          <p className="listing-count">{loading ? ' ' : t('listing.count', { n: shown.length })}</p>
           {savedOnly && (
             <Link className="auth-link saved-back" href="/activities">{t('saved.showAll')}</Link>
           )}
@@ -171,6 +180,7 @@ function ToursListing() {
           <button
             type="button"
             className={`filter-toggle${activeFilters ? ' has-value' : ''}`}
+            ref={toggleRef}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((v) => !v)}
           >
@@ -239,15 +249,33 @@ function ToursListing() {
 
           <div className="filter-dates">
             <span className="filter-group-label">{t('listing.groupWhen')}</span>
-            <DateFilter from={range.from} to={range.to} onChange={setRange} category={category} tours={tours} />
+            <DateFilter from={range.from} to={range.to} onChange={setRange} category={category} tours={tours ?? []} />
           </div>
+        </div>
+
+        <div className="filters-foot">
+          <button type="button" className="filters-hide" onClick={hideFilters}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 15l6-6 6 6" />
+            </svg>
+            <span>{t('listing.hideFilters')}</span>
+          </button>
         </div>
         </div>
         </div>
         </div>
 
         <div className="listing">
-          {shown.length ? (
+          {loading ? (
+            <div className="tour-skeletons" role="status" aria-busy="true" aria-label={t('errors.loading')}>
+              {[0, 1, 2, 3].map((i) => (
+                <div className="tour-card tour-skeleton" key={i} aria-hidden="true">
+                  <span className="sk-photo" />
+                  <span className="sk-lines"><span /><span /><span /></span>
+                </div>
+              ))}
+            </div>
+          ) : shown.length ? (
             shown.map((tour) => <TourCard key={tour.slug} tour={tour} />)
           ) : savedOnly ? (
             <div className="empty-saved">

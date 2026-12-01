@@ -37,9 +37,10 @@ function pickHot(tours, counts, today, limit) {
 
 export default function HotSection() {
   const { t, lang } = useT();
-  // the placeholders render immediately so the strip is never blank, then the
-  // real catalogue and the real counts replace them
-  const [tours, setTours] = useState(TOURS);
+  // empty tiles until the database answers: painting the static list first
+  // showed old photos that then swapped to the real ones. The static list
+  // only stands in when the database is unreachable or has nothing published.
+  const [tours, setTours] = useState([]);
   const [counts, setCounts] = useState(() => new Map());
 
   // fixed at mount: a date recomputed on every render would make pickHot churn
@@ -57,7 +58,7 @@ export default function HotSection() {
       ]);
 
       if (!alive) return;
-      if (published.data?.length) setTours(published.data);
+      setTours(!published.error && published.data?.length ? published.data : TOURS);
       setCounts(views);
     })();
 
