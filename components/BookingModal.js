@@ -158,6 +158,8 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   // and the title sent to the team come from `tour`
   const view = useMemo(() => localizeTour(tour, lang), [tour, lang]);
   const tripName = view.full_title || view.title;
+  // the picked option's name in the visitor's language (display only: the booking sends the English name)
+  const optionName = option ? (view.options?.[Array.isArray(tour.options) ? tour.options.findIndex((o) => o?.name === option.name) : -1]?.name || option.name) : '';
 
   const price = unitPrice(tour, option);
   // a range or "on request": no lari total is shown or sent, the guide names the price
@@ -497,7 +499,7 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
                 : lesson ? t('booking.titleLesson')
                   : timed ? t('booking.titleTime') : t('booking.title')}
             </h2>
-            <p className="bm-sub">{tripName}{option && <> · <strong>{option.name}</strong></>}</p>
+            <p className="bm-sub">{tripName}{option && <> · <strong>{optionName}</strong></>}</p>
             {planLines.length > 0 && (
               <p className="bm-sub bm-plan">{planLines.map(([, v]) => v).join(' · ')}</p>
             )}

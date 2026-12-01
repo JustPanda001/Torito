@@ -21,7 +21,7 @@ export default function AboutPage() {
       <SiteHeader solid />
       <main className="info-page">
         <section className="info-hero">
-          <img src="/assets/gudauri 1.jpe" alt="" />
+          <img src="/assets/gudauri 1.jpe" alt={t('alt.about')} />
           <div className="info-hero-text">
             <span className="tag">{t('nav.about')}</span>
             <h1>{t('about.title')}</h1>

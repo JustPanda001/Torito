@@ -16,6 +16,7 @@ import PairListEditor from '@/components/PairListEditor';
 import InclusionEditor from '@/components/InclusionEditor';
 import BookingQuestionsEditor from '@/components/BookingQuestionsEditor';
 import OptionsEditor from '@/components/OptionsEditor';
+import TranslationsEditor from '@/components/TranslationsEditor';
 import PackageEditor, { packageEntryFrom } from '@/components/PackageEditor';
 import { PACKAGE, packageSteps } from '@/lib/packageBuilder';
 import PlaceSearch from '@/components/PlaceSearch';
@@ -58,6 +59,7 @@ const OPTION_LABELS = {
 import { parseCoord, parsePair } from '@/lib/coords';
 import { cardImage, onCardImageError } from '@/lib/cardImage';
 import { TOURS, INCLUDED, EXCLUDED } from '@/lib/tours-data';
+import { TRANSLATION_LANGS, cleanTranslations, hasText, seasonLabel, withBuiltin } from '@/lib/tripTranslationFields';
 
 // A demo trip from lib/tours-data.js (not shown on the site once the database
 // has published trips) in the shape of a tours row, so the admin form can fill
@@ -200,6 +202,12 @@ export default function AdminPage() {
   // versions of the service (10 min / 20 min flight) and the table comparing them
   const [options, setOptions] = useState([]);
   const [compare, setCompare] = useState([]);
+  // the trip's Georgian / Russian / Chinese text: tours.translations as edited
+  const [translations, setTranslations] = useState({});
+  // lib/trip-translations.js's built-in text, loaded when the page opens; the
+  // "Import built-in translations" button copies it into the database
+  const [builtin, setBuiltin] = useState(null);
+  const [importing, setImporting] = useState(false);
   // build-your-own package steps (empty = a normal trip)
   const [pkgSteps, setPkgSteps] = useState([]);
   // which kind of trip the "Existing tours" list shows
@@ -307,6 +315,14 @@ export default function AdminPage() {
 
   useEffect(() => { if (profile?.role === 'admin') load(); }, [profile, load]);
 
+  // the built-in text is large, so it is fetched on its own rather than with the page
+  useEffect(() => {
+    if (profile?.role !== 'admin') return undefined;
+    let live = true;
+    import('@/lib/trip-translations').then((m) => { if (live) setBuiltin(() => m.builtinTranslation); });
+    return () => { live = false; };
+  }, [profile]);
+
   useEffect(() => {
     const job = pendingFill.current;
     if (!job) return;
@@ -371,6 +387,7 @@ export default function AdminPage() {
     setRequiredItems(asPairs(tour.required_items));
     setOptions(Array.isArray(tour.options) ? tour.options.map((o) => ({ ...o, price: o.price ?? '' })) : []);
     setCompare(Array.isArray(tour.compare) ? tour.compare : []);
+    setTranslations(tour.translations && typeof tour.translations === 'object' ? tour.translations : {});
     setItinMode(itineraryMode({ ...tour, itinerary: asPairs(tour.itinerary) }));
     setSubtype(tour.subtype ?? '');
     {
@@ -451,6 +468,7 @@ export default function AdminPage() {
     setGroupText('');
     setOptions([]);
     setCompare([]);
+    setTranslations({});
     setPkgSteps([]);
     setItinMode('days');
     form.current?.reset();
@@ -527,6 +545,7 @@ export default function AdminPage() {
     row.excluded = pairs(excluded);
     row.required_items = pairs(requiredItems);
     row.itinerary_mode = itinMode;
+    row.translations = cleanTranslations(translations);
 
     // a question still being typed — no label yet, or a "pick one" with
     // nothing to pick from — is dropped rather than saved half-made
@@ -603,6 +622,54 @@ export default function AdminPage() {
     setNote({ error: false, text: wasEditing ? 'Changes saved.' : `Added "${row.title}". You are now editing it.` });
   }
 
+  // what the Translations section shows as the English: exactly what a save
+  // would store, so the rows line up with the translated ones
+  const pairRows = (rows) => rows.filter((r) => (r.title ?? '').trim()).map((r) => [r.title.trim(), (r.note ?? '').trim()]);
+  const savedOptions = options
+    .filter((o) => String(o.price ?? '').trim() !== '' && Number.isFinite(Number(o.price)) && (o.name ?? '').trim())
+    .map((o) => ({ name: o.name.trim(), duration: (o.duration ?? '').trim(), note: (o.note ?? '').trim() }));
+  const english = {
+    fields: { ...draft, season: (draft.season ?? '').trim() || seasonLabel(draft.season_from, draft.season_to) },
+    itinerary: lessonForm ? [] : pairRows(itinerary),
+    included: pairRows(included),
+    excluded: pairRows(excluded),
+    options: savedOptions,
+    compare: savedOptions.length
+      ? compare
+        .filter((r) => (r.feature ?? '').trim())
+        .map((r) => ({ feature: r.feature.trim(), values: savedOptions.map((_, i) => String(r.values?.[i] ?? '').trim()) }))
+      : [],
+  };
+
+  // trips with built-in text the database does not have yet
+  const importable = builtin
+    ? tours.map((t) => ({ t, next: withBuiltin(t, builtin) })).filter((x) => x.next)
+    : [];
+
+  async function importBuiltin() {
+    setImporting(true);
+    let done = 0;
+    let failed = 0;
+    for (const { t, next } of importable) {
+      const { error } = await supabase.from('tours').update({ translations: next }).eq('id', t.id);
+      if (error) failed += 1; else done += 1;
+    }
+    setImporting(false);
+    // the trip open in the form keeps what has been typed and gains the rest
+    if (editingId) {
+      const open = importable.find((x) => x.t.id === editingId);
+      const merged = open && withBuiltin({ ...open.t, translations }, builtin);
+      if (merged) setTranslations(merged);
+    }
+    await load();
+    setNote({
+      error: failed > 0,
+      text: failed
+        ? `Imported ${done} trip${done === 1 ? '' : 's'}; ${failed} failed. Try again.`
+        : `Imported the built-in translations of ${done} trip${done === 1 ? '' : 's'} into the database. They are editable here now.`,
+    });
+  }
+
   return (
     <div className="subpage-shell">
       <SiteHeader solid />
@@ -611,6 +678,17 @@ export default function AdminPage() {
           <h1>Manage tours</h1>
           <p className="listing-count">{tours.length} tours</p>
         </div>
+
+        {importable.length > 0 && (
+          <p className="form-note">
+            {importable.length} trip{importable.length === 1 ? ' has' : 's have'} Georgian, Russian or Chinese text built
+            into the site that is not in the database yet. The site already shows it, but it cannot be edited here
+            until it is imported.{' '}
+            <button type="button" className="chip" disabled={importing} onClick={importBuiltin}>
+              {importing ? 'Importing…' : 'Import built-in translations'}
+            </button>
+          </p>
+        )}
 
         {/* the section list down the left, the form beside it */}
         <div className="admin-layout">
@@ -942,6 +1020,10 @@ export default function AdminPage() {
               />
             </section>
 
+            <section className="admin-section" data-pv="about">
+              <TranslationsEditor english={english} value={translations} onChange={setTranslations} />
+            </section>
+
             {!lessonForm && (
               <section className="admin-section" data-pv="booking">
                 <PackageEditor steps={pkgSteps} onChange={setPkgSteps} />
@@ -1016,6 +1098,10 @@ export default function AdminPage() {
                   <span>
                     {t.region || '—'} · {t.duration || '—'}{t.group_size ? ` · ${t.group_size}` : ''}
                     {!t.published && ' · draft'}
+                    {(() => {
+                      const langs = TRANSLATION_LANGS.filter((l) => hasText(t.translations?.[l.code])).map((l) => l.tab);
+                      return langs.length ? ` · ${langs.join(' ')}` : '';
+                    })()}
                   </span>
                 </div>
               </Link>

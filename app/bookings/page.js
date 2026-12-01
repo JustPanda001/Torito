@@ -200,7 +200,7 @@ export default function BookingsPage() {
       if (slugs.length) {
         const { data: tours, error: toursError } = await supabase
           .from('tours')
-          .select('slug,title,full_title,cover_image,gallery')
+          .select('slug,title,full_title,cover_image,gallery,translations')
           .in('slug', slugs);
         found = toursError ? null : new Map((tours ?? []).map((r) => [r.slug, r]));
       }

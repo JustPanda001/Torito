@@ -40,7 +40,8 @@ export default function Gallery({ photos, alt }) {
             className={`gal-thumb${i === index ? ' active' : ''}`}
             onClick={() => goTo(i)}
           >
-            <img src={src} alt="" loading="lazy" />
+            {/* the thumbnail is the button's only content, so its alt names it */}
+            <img src={src} alt={t('trip.photoAlt', { name: alt, n: i + 1 })} loading="lazy" />
           </button>
         ))}
       </div>

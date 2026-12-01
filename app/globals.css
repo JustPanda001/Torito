@@ -61,7 +61,8 @@ body,.tour-card,.booking-card,.detail-block,.auth-card,.subpage-shell{
 html{scroll-behavior:smooth}
 body{
   margin:0;
-  font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+  /* --font-georgian (app/layout.js) only has Georgian letters, so it is safe first in the list */
+  font-family:var(--font-georgian,"Segoe UI"),"Segoe UI",system-ui,-apple-system,sans-serif;
   color:var(--ink);
   background:var(--surface);
   line-height:1.65;

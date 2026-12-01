@@ -37,6 +37,8 @@ import { hourlyRates, groupRates, lowestPerPerson } from '@/lib/lessons';
 import PackageBuilder from '@/components/PackageBuilder';
 import { packageSteps, defaultChoices } from '@/lib/packageBuilder';
 import { weatherDependent } from '@/lib/bookingNotes';
+import WhatsAppButton from '@/components/WhatsAppButton';
+import { landingForTrip, localizedPath } from '@/lib/locale';
 
 // date locale per site language
 const DATE_LOCALE = { en: 'en-GB', ka: 'ka-GE', ru: 'ru-RU', zh: 'zh-CN' };
@@ -236,6 +238,9 @@ export default function TourPage({ params }) {
   const options = tourOptions(tour);
   const chosen = options[Math.min(optIdx, options.length - 1)] ?? null;
   const rows = compareRows(tour, options.length);
+  // the same options and table in the visitor's language (index for index), for display only
+  const viewOptions = tourOptions(view);
+  const viewRows = compareRows(view, options.length);
   const showCompare = options.length > 1;
   const steps = packageSteps(tour);
   const pkg = steps ? (pkgPicks ?? defaultChoices(steps)) : null;
@@ -334,7 +339,7 @@ export default function TourPage({ params }) {
                 <span className="fact-value">
                   {priceLabel(tour)
                     // a range or "on request": shown as the admin typed it, no lari total
-                    ? <>{priceLabelText(priceLabel(tour), t)}<small className="price-note">{t('trip.priceConfirmGuide')}</small></>
+                    ? <>{priceLabelText(priceLabel(view) ?? priceLabel(tour), t)}<small className="price-note">{t('trip.priceConfirmGuide')}</small></>
                     : hourlyRates(tour)
                     ? t('trip.pricePerHour', { price: money(hourlyRates(tour)[0]) })
                     // priced by group size: "from" the cheapest price per person
@@ -362,11 +367,11 @@ export default function TourPage({ params }) {
                     <span className="opt-dot" aria-hidden="true" />
                     <span className="opt-body">
                       <span className="opt-top">
-                        <strong>{o.name}</strong>
+                        <strong>{viewOptions[i]?.name ?? o.name}</strong>
                         {!priceLabel(tour) && <span className="opt-price">{money(o.price)}</span>}
                       </span>
-                      {o.duration && <span className="opt-dur">{o.duration}</span>}
-                      {o.note && <span className="opt-note">{o.note}</span>}
+                      {o.duration && <span className="opt-dur">{viewOptions[i]?.duration || o.duration}</span>}
+                      {o.note && <span className="opt-note">{viewOptions[i]?.note || o.note}</span>}
                     </span>
                   </button>
                 ))}
@@ -395,6 +400,7 @@ export default function TourPage({ params }) {
               </>
             )}
             <button type="button" className="book-btn secondary" onClick={() => openChat(tour)}>{t('detail.ask')}</button>
+            <WhatsAppButton variant="secondary" message={t('contact.whatsappTripMsg').replace('{trip}', name)} />
           </aside>
         </div>
 
@@ -402,6 +408,12 @@ export default function TourPage({ params }) {
           <h2>{lesson ? t('trip.aboutLessons') : t('detail.about')}</h2>
           {/* typed in a textarea, so the line breaks in it are meant */}
           <p className="lead trip-summary">{view.summary}</p>
+          {/* the service's landing page: prices explained, FAQ, how booking works */}
+          {landingForTrip(tour.slug) && (
+            <p className="trip-landing-link">
+              <Link className="link-more" href={localizedPath(`/${landingForTrip(tour.slug)}`, lang)}>{t('land.learnMore')} →</Link>
+            </p>
+          )}
 
           {info.length > 0 && (
             <div className="info-grid">
@@ -478,7 +490,7 @@ export default function TourPage({ params }) {
                     {options.map((o, i) => (
                       <th key={o.name} className={chosen === o ? 'on' : ''}>
                         <button type="button" onClick={() => setOptIdx(i)}>
-                          {o.name}
+                          {viewOptions[i]?.name ?? o.name}
                           <span>{chosen === o ? t('trip.selected') : t('trip.select')}</span>
                         </button>
                       </th>
@@ -489,19 +501,19 @@ export default function TourPage({ params }) {
                   {options.some((o) => o.duration) && (
                     <tr>
                       <th scope="row">{t('fact.duration')}</th>
-                      {options.map((o) => <td key={o.name} className={chosen === o ? 'on' : ''}>{o.duration || '—'}</td>)}
+                      {options.map((o, i) => <td key={o.name} className={chosen === o ? 'on' : ''}>{viewOptions[i]?.duration || o.duration || '—'}</td>)}
                     </tr>
                   )}
-                  {rows.map((r) => (
+                  {rows.map((r, ri) => (
                     <tr key={r.feature}>
-                      <th scope="row">{r.feature}</th>
+                      <th scope="row">{viewRows[ri]?.feature || r.feature}</th>
                       {r.values.map((v, i) => {
                         const kind = cellKind(v);
                         return (
                           <td key={options[i].name} className={chosen === options[i] ? 'on' : ''}>
                             {kind === 'yes' ? <span className="cmp-yes">✓</span>
                               : kind === 'no' ? <span className="cmp-no">—</span>
-                                : v}
+                                : (viewRows[ri]?.values[i] || v)}
                           </td>
                         );
                       })}

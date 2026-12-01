@@ -30,3 +30,10 @@
   .site-footer{padding:36px 20px 20px}
   .footer-inner{grid-template-columns:1fr;gap:22px;text-align:center}
 }
+
+/* WhatsApp chat links (green icon inside an on-brand button) */
+.wa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.wa-icon { flex: none; }
+.wa-footer { display: inline-flex; align-items: center; gap: 8px; }
+.contact-ways .wa-btn { margin-top: 10px; }
+.contact-wa-note { margin: 8px 0 0; font-size: 0.9rem; opacity: 0.8; }

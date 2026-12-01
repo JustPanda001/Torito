@@ -10,20 +10,37 @@ import './styles/contrast.css';
 import './styles/layout.css';
 import './styles/admin.css';
 import './styles/palette.css';
+import './styles/seo.css';
+import { headers } from 'next/headers';
+import { Noto_Sans_Georgian } from 'next/font/google';
 import OfflineBanner from '@/components/OfflineBanner';
 import AccountPrompt from '@/components/AccountPrompt';
 import ChatWidget from '@/components/ChatWidget';
 import { LanguageProvider } from '@/lib/i18n';
 import { FavoritesProvider } from '@/lib/favorites';
 import { RatingsProvider } from '@/lib/ratings';
-import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION, OG_IMAGE, ORGANIZATION_JSON_LD } from '@/lib/seo';
+import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION, OG_IMAGE, ORGANIZATION_JSON_LD, jsonLd } from '@/lib/seo';
+import { HTML_LANG, LANG_HEADER, prefixLang } from '@/lib/locale';
+
+// Georgian letters only: the font's @font-face carries the Georgian unicode-range,
+// so Latin and Cyrillic text keeps the fonts it had. No size-adjusted fallback
+// face either, as that one would have no range and replace them.
+const georgian = Noto_Sans_Georgian({
+  subsets: ['georgian'],
+  weight: 'variable',
+  display: 'swap',
+  variable: '--font-georgian',
+  adjustFontFallback: false,
+  preload: false,
+});
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: SITE_TITLE, template: '%s · MTANI' },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  alternates: { canonical: '/' },
+  // no site-wide canonical: each indexable page sets its own (a '/' here was
+  // inherited by every page that did not)
   icons: {
     icon: [
       { url: '/assets/mtani-favicon.png?v=7', sizes: '64x64', type: 'image/png' },
@@ -62,12 +79,15 @@ const THEME_SCRIPT = `
   } catch (e) {}
 })();`;
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  // /ka, /ru and /zh URLs (middleware.js): the language is known on the
+  // server, so <html lang> and the first paint are already right
+  const urlLang = prefixLang((await headers()).get(LANG_HEADER));
   return (
-    <html lang="en" className="js" suppressHydrationWarning>
+    <html lang={HTML_LANG[urlLang ?? 'en']} className={`js ${georgian.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ORGANIZATION_JSON_LD) }} />
       </head>
       {/*
         Browser extensions (ColorZilla, Grammarly and friends) add attributes to
@@ -76,7 +96,7 @@ export default function RootLayout({ children }) {
         rather than chasing an error the page cannot cause.
       */}
       <body suppressHydrationWarning>
-        <LanguageProvider>
+        <LanguageProvider urlLang={urlLang}>
           <FavoritesProvider>
             <RatingsProvider>
               {children}

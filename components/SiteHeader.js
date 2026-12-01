@@ -10,6 +10,7 @@ import { useT } from '@/lib/i18n';
 import { useFavorites } from '@/lib/favorites';
 import { Bang, useBangLabel } from '@/lib/badges';
 import MtaniLogo from './MtaniLogo';
+import { localizedPath } from '@/lib/locale';
 
 // useSearchParams needs a Suspense boundary on statically built pages, so the
 // watcher is its own tiny component rather than a hook in the header itself.
@@ -32,7 +33,7 @@ function SavedViewWatcher({ pending, onSeen }) {
 }
 
 export default function SiteHeader({ solid = false }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { unseen, markSeen } = useFavorites();
   const bangLabel = useBangLabel();
   // on phones the search field cannot share the row with the buttons, so it
@@ -213,11 +214,13 @@ export default function SiteHeader({ solid = false }) {
               <Link href="/activities?cat=mountaineering">{t('cat.mountaineering')}</Link>
             </div>
             <div><h4>{t('nav.winter')}</h4>
-              <Link href="/activities?cat=ski&type=lessons">{t('header.instructors')}</Link>
+              {/* the services with a landing page open it (in the visitor's language) */}
+              <Link href={localizedPath('/ski-lessons-gudauri', lang)}>{t('land.ski-lessons-gudauri')}</Link>
+              <Link href={localizedPath('/ski-lessons-bakuriani', lang)}>{t('land.ski-lessons-bakuriani')}</Link>
               <Link href="/activities?cat=ski&type=skitouring">{t('cat.skitouring')}</Link>
-              <Link href="/activities?cat=ski&type=freeride">{t('cat.freeride')}</Link>
+              <Link href={localizedPath('/freeride-gudauri', lang)}>{t('cat.freeride')}</Link>
               <Link href="/activities?cat=ski&type=snowmobile">{t('header.snowmobile')}</Link>
-              <Link href="/activities?cat=ski&type=paragliding">{t('header.paragliding')}</Link>
+              <Link href={localizedPath('/paragliding-gudauri', lang)}>{t('header.paragliding')}</Link>
             </div>
             <div><h4>{t('nav.info')}</h4>
               <Link href="/">{t('nav.home')}</Link><Link href="/about">{t('nav.about')}</Link>

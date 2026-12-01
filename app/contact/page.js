@@ -1,7 +1,7 @@
 'use client';
 
-// Contact details and a short message form. Placeholder details — the owner
-// will replace the email, phone and address.
+// Contact details and a short message form. The WhatsApp number lives in
+// lib/contact.js (messages only, no calls).
 //
 // The form posts to /api/contact, which emails the team (Reply-To is the
 // visitor). Sending needs an account; a signed-out visitor is shown the
@@ -13,6 +13,8 @@ import SiteFooter from '@/components/SiteFooter';
 import SignInGate from '@/components/SignInGate';
 import { supabase } from '@/lib/supabaseClient';
 import { useT } from '@/lib/i18n';
+import WhatsAppButton from '@/components/WhatsAppButton';
+import { WHATSAPP_DISPLAY } from '@/lib/contact';
 
 const EMAIL = 'support@mtani.ge';
 const DRAFT_KEY = 'contactDraft';
@@ -20,7 +22,6 @@ const DRAFT_KEY = 'contactDraft';
 // [label key, value (or value key), href, value is a key?]
 const WAYS = [
   ['contact.email', EMAIL, `mailto:${EMAIL}`, false],
-  ['contact.phone', '+995 000 000 000', 'tel:+995000000000', false],
   ['contact.find', 'contact.findValue', null, true],
 ];
 
@@ -102,6 +103,12 @@ export default function ContactPage() {
                   {href ? <a href={href}>{value}</a> : <p>{isKey ? t(value) : value}</p>}
                 </div>
               ))}
+              <div className="info-card">
+                <h3>{t('contact.phone')}</h3>
+                <p>{WHATSAPP_DISPLAY} {t('contact.whatsappNote')}</p>
+                <WhatsAppButton />
+                <p className="contact-wa-note">{t('contact.replyNote')}</p>
+              </div>
             </div>
 
             <form className="info-card contact-form" onSubmit={send}>
