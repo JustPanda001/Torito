@@ -60,6 +60,7 @@ import { parseCoord, parsePair } from '@/lib/coords';
 import { cardImage, onCardImageError } from '@/lib/cardImage';
 import { TOURS, INCLUDED, EXCLUDED } from '@/lib/tours-data';
 import { TRANSLATION_LANGS, cleanTranslations, hasText, seasonLabel, withBuiltin } from '@/lib/tripTranslationFields';
+import { keywordSeo } from '@/lib/tripSeo';
 
 // A demo trip from lib/tours-data.js (not shown on the site once the database
 // has published trips) in the shape of a tours row, so the admin form can fill
@@ -504,6 +505,8 @@ export default function AdminPage() {
     row.spots_left = row.spots_left === '' ? null : Number(row.spots_left);
     row.price = row.price === '' ? null : Number(row.price);
     row.price_label = String(row.price_label ?? '').trim() || null;
+    row.seo_title = String(row.seo_title ?? '').replace(/\s+/g, ' ').trim() || null;
+    row.seo_description = String(row.seo_description ?? '').replace(/\s+/g, ' ').trim() || null;
 
     // options: drop half-written rows; the cheapest one becomes the service's
     // own price, so anything still reading tour.price shows "from" that
@@ -958,6 +961,34 @@ export default function AdminPage() {
                 <span className="field-label">Summary</span>
                 <textarea name="summary" rows={3} placeholder="What the trip is, in a couple of sentences." />
               </label>
+            </section>
+
+            {/* what Google shows for this trip page; empty = the site's default (shown in grey) */}
+            <section className="admin-section" data-pv="about">
+              <div className="admin-section-head">
+                <h3>Google search result</h3>
+                <span className="field-hint">The title and text Google shows for this trip page. Leave empty to use the default</span>
+              </div>
+              {(() => {
+                const def = keywordSeo({
+                  slug: (draft.slug ?? '').trim(), price: draft.price, price_label: draft.price_label,
+                  duration: draft.duration, options: options.map((o) => ({ ...o, price: o.price === '' ? NaN : Number(o.price) })),
+                }) ?? { title: `${(draft.title ?? '').trim()}${draft.subtitle ? ` — ${draft.subtitle}` : ''} · MTANI`, description: 'The first sentences of the summary above.' };
+                return (
+                  <>
+                    <label className="field">
+                      <span className="field-label">Google title</span>
+                      <input name="seo_title" maxLength={70} placeholder={def.title} />
+                      <span className="field-hint">About 60 characters fit. Put the main words first, e.g. "Ski &amp; Snowboard Lessons in Gudauri | Certified Instructors"</span>
+                    </label>
+                    <label className="field">
+                      <span className="field-label">Google description</span>
+                      <textarea name="seo_description" rows={3} maxLength={200} placeholder={def.description} />
+                      <span className="field-hint">About 150 characters fit</span>
+                    </label>
+                  </>
+                );
+              })()}
             </section>
 
             {!lessonForm && (

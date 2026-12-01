@@ -38,7 +38,6 @@ import PackageBuilder from '@/components/PackageBuilder';
 import { packageSteps, defaultChoices } from '@/lib/packageBuilder';
 import { weatherDependent } from '@/lib/bookingNotes';
 import WhatsAppButton from '@/components/WhatsAppButton';
-import { landingForTrip, localizedPath } from '@/lib/locale';
 
 // date locale per site language
 const DATE_LOCALE = { en: 'en-GB', ka: 'ka-GE', ru: 'ru-RU', zh: 'zh-CN' };
@@ -408,12 +407,6 @@ export default function TourPage({ params }) {
           <h2>{lesson ? t('trip.aboutLessons') : t('detail.about')}</h2>
           {/* typed in a textarea, so the line breaks in it are meant */}
           <p className="lead trip-summary">{view.summary}</p>
-          {/* the service's landing page: prices explained, FAQ, how booking works */}
-          {landingForTrip(tour.slug) && (
-            <p className="trip-landing-link">
-              <Link className="link-more" href={localizedPath(`/${landingForTrip(tour.slug)}`, lang)}>{t('land.learnMore')} →</Link>
-            </p>
-          )}
 
           {info.length > 0 && (
             <div className="info-grid">

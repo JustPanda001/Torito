@@ -1,6 +1,6 @@
 import { TOURS } from '@/lib/tours-data';
 import { SITE_URL, STATIC_PATHS, STATIC_LAST_MODIFIED } from '@/lib/seo';
-import { LANDINGS, SITE_LOCALES, HTML_LANG, localizedPath } from '@/lib/locale';
+import { SITE_LOCALES, HTML_LANG, localizedPath } from '@/lib/locale';
 
 export const revalidate = 3600;
 
@@ -51,17 +51,14 @@ export default async function sitemap() {
     priority: p === '/activities' ? 0.9 : 0.5,
   }));
 
-  // home and landing pages: one entry per language, each listing the others
-  const localized = [
-    { path: '/', lastModified: newest, priority: 1 },
-    ...LANDINGS.map((l) => ({ path: `/${l.slug}`, lastModified: later(tripDate.get(l.trip) ?? fixed), priority: 0.9 })),
-  ].flatMap(({ path, lastModified, priority }) => SITE_LOCALES.map((lang) => ({
-    url: abs(localizedPath(path, lang)),
-    lastModified,
+  // home page: one entry per language, each listing the others
+  const localized = SITE_LOCALES.map((lang) => ({
+    url: abs(localizedPath('/', lang)),
+    lastModified: newest,
     changeFrequency: 'weekly',
-    priority: lang === 'en' ? priority : Math.round(priority * 9) / 10,
-    alternates: alternates(path),
-  })));
+    priority: lang === 'en' ? 1 : 0.9,
+    alternates: alternates('/'),
+  }));
 
   const tripPages = [...tripDate.keys()].map((s) => ({
     url: `${SITE_URL}/activities/${s}`,

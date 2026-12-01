@@ -8,7 +8,6 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import ActivityMarquee from '@/components/ActivityMarquee';
 import { useT } from '@/lib/i18n';
-import { localizedPath } from '@/lib/locale';
 
 // Optimised copies live next to the originals in /public/assets (made with
 // sharp; originals are untouched). [src, srcSet, width, height]
@@ -26,12 +25,11 @@ const SKIER = [A + 'skier-768.webp', null, 768, 512];
 const HERO = [GUDAURI1 /*, SKIER, GUDAURI, SVANETI, CAMPING */];
 
 // Card and feature pictures are shown at most ~600px wide, so 800px is enough.
-// Each card opens the service's landing page (in the visitor's language).
 const WINTER = [
-  ['lessons', [A + 'lessons-tezza-800.webp', null, 800, 1423], '/ski-lessons-gudauri'],
-  ['skitouring', [A + 'skitouring-800.webp', null, 800, 1200], '/ski-touring-svaneti'],
-  ['freeride', [A + 'freeride-home-1000.webp', null, 900, 844], '/freeride-gudauri'],
-  ['paragliding', [A + 'paragliding-home-800.webp', null, 800, 533], '/paragliding-gudauri'],
+  ['lessons', [A + 'lessons-tezza-800.webp', null, 800, 1423]],
+  ['skitouring', [A + 'skitouring-800.webp', null, 800, 1200]],
+  ['freeride', [A + 'freeride-home-1000.webp', null, 900, 844]],
+  ['paragliding', [A + 'paragliding-home-800.webp', null, 800, 533]],
 ];
 
 // alt text key per picture in the sliding row
@@ -79,7 +77,7 @@ function Pic({ p, alt = '', sizes, first = false, slide = false }) {
 }
 
 export default function HomeView() {
-  const { t, lang } = useT();
+  const { t } = useT();
 
   return (
     <>
@@ -120,14 +118,14 @@ export default function HomeView() {
               <h2>{t('winter.title')}</h2>
               <p>{t('winter.lead')}</p>
             </div>
-            <Link className="hot-btn" href="/activities?cat=ski">
+            <Link className="hot-btn" href="/activities?cat=ski&filters=closed">
               {t('winter.all')} <span aria-hidden="true">→</span>
             </Link>
           </div>
 
           <div className="winter-grid">
-            {WINTER.map(([type, src, landing]) => (
-              <Link className="winter-card" href={localizedPath(landing, lang)} key={type}>
+            {WINTER.map(([type, src]) => (
+              <Link className="winter-card" href={`/activities?cat=ski&type=${type}`} key={type}>
                 <Pic p={src} alt={t(`alt.${type}`)} />
                 <span className="winter-card-label">
                   <strong>{t(`winter.${type}`)}</strong>

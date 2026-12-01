@@ -1,3 +1,12 @@
+// old landing URL -> the trip page that replaced it
+const LANDING_REDIRECTS = {
+  'ski-lessons-gudauri': 'gudauri-lessons',
+  'ski-lessons-bakuriani': 'bakuriani-lessons',
+  'paragliding-gudauri': 'gudauri-paragliding',
+  'freeride-gudauri': 'gudauri-freeride',
+  'ski-touring-svaneti': 'svaneti-ski-touring',
+};
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // The trip photos are plain files in /public and are already sized for the
@@ -9,6 +18,17 @@ const nextConfig = {
     return [
       { source: '/tours', destination: '/activities', permanent: true },
       { source: '/tours/:slug', destination: '/activities/:slug', permanent: true },
+      // The five winter service pages that used to be separate landing pages
+      // now live on their trip pages, which are the pages Google ranks. The old
+      // URLs (and their /ka, /ru and /zh copies) redirect for good, so links
+      // and search results that still point at them keep working. Redirects in
+      // next.config run before middleware.js, so the language prefix is matched
+      // here.
+      ...Object.entries(LANDING_REDIRECTS).map(([from, trip]) => ({
+        source: `/:lang(ka|ru|zh)?/${from}`,
+        destination: `/activities/${trip}`,
+        permanent: true,
+      })),
     ];
   },
   // Security headers on every page (SEC-05). The Content-Security-Policy is in

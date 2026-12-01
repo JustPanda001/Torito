@@ -10,39 +10,3 @@
   text-shadow:0 1px 10px rgba(0,0,0,.45);opacity:.95;
 }
 :lang(ka) .hero h1 .hero-kw,:lang(ru) .hero h1 .hero-kw{font-size:clamp(14px,min(1.4vw,2.5vh),18px);line-height:1.4}
-
-/* ---------- Service landing pages (components/landing/LandingPage.js) ---------- */
-.land-page .crumbs{flex-wrap:wrap}
-.land-head{margin-bottom:24px}
-.land-head .info-lead{color:var(--ink-soft);font-size:17px;max-width:72ch}
-.land-head .info-lead:first-of-type{color:var(--ink)}
-.land-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
-.land-cta .book-btn{width:auto;display:inline-flex;align-items:center;justify-content:center;margin:0;padding-left:26px;padding-right:26px}
-.land-photos{
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 28px;
-}
-.land-photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block;background:var(--surface-2)}
-.land-block p{line-height:1.75;color:var(--ink-soft);max-width:75ch}
-.land-price{border-collapse:collapse;width:100%;max-width:520px}
-.land-price th,.land-price td{padding:10px 0;border-bottom:1px solid var(--line);text-align:left;font-weight:500}
-.land-price td{text-align:right;font-weight:700;color:var(--ink);white-space:nowrap;padding-left:16px}
-.land-price tr:last-child th,.land-price tr:last-child td{border-bottom:0}
-.land-note{font-size:14px;margin:12px 0 0}
-.land-steps{margin:0;padding-left:22px;display:grid;gap:10px;line-height:1.7;color:var(--ink-soft);max-width:75ch}
-.land-steps li::marker{color:var(--green-500);font-weight:700}
-.land-more ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px}
-@media (max-width:720px){
-  .land-photos{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .land-more ul{grid-template-columns:1fr}
-}
-@media (max-width:480px){
-  .land-cta .book-btn{width:100%}
-}
-
-/* the footer gains a fourth link column (winter landing pages) */
-@media (min-width:1101px){
-  .footer-inner{grid-template-columns:2fr 1fr 1fr 1fr 1fr}
-}
-@media (min-width:561px) and (max-width:1100px){
-  .footer-inner{grid-template-columns:repeat(2,minmax(0,1fr))}
-}

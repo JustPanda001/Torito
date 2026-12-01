@@ -26,13 +26,17 @@ import { priceLabel } from '@/lib/pricing';
 import { hourlyRates, groupRates } from '@/lib/lessons';
 import { tourOptions } from '@/lib/options';
 import { isBookable } from '@/lib/bookable';
-import { reviewSummary } from '@/lib/landing/data';
-import { publishedTrip, hasPublishedTrips } from '@/lib/serverTours';
+import { publishedTrip, hasPublishedTrips, reviewSummary } from '@/lib/serverTours';
+import { tripSeo } from '@/lib/tripSeo';
 import { ServerTripProvider } from '@/components/ServerTrip';
 
 // Title, description and first photo of the trip for search results and link
 // previews. English only (trip translations happen in the browser). The static
 // list only stands in when the database is unreachable or empty.
+// The trip pages are what Google ranks: the five main winter trips get keyword
+// titles (lib/tripSeo.js), admin can set its own title and description per trip
+// (tours.seo_title / seo_description), and any other trip keeps the generic
+// "<title> — <subtitle>" pattern.
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const row = await publishedTrip(slug);
@@ -40,18 +44,21 @@ export async function generateMetadata({ params }) {
     ? TOURS.find((t) => t.slug === slug)
     : null);
   if (!trip) return {};
-  const title = trip.title + (trip.subtitle ? ` — ${trip.subtitle}` : '');
+  const seo = tripSeo(trip);
+  // a keyword or admin title is the whole Google title (no " · MTANI" suffix added)
+  const title = seo.title || trip.title + (trip.subtitle ? ` — ${trip.subtitle}` : '');
   const text = (trip.summary || '').replace(/\s+/g, ' ').trim();
-  const description = text.length > 160 ? `${text.slice(0, 157).trimEnd()}...` : text || undefined;
+  const description = seo.description || (text.length > 160 ? `${text.slice(0, 157).trimEnd()}...` : text || undefined);
+  const shareTitle = seo.absolute ? title : `${title} · ${SITE_NAME}`;
   const photo = (trip.gallery && trip.gallery[0]) || trip.cover_image;
   const image = photo ? encodeURI(photo) : OG_IMAGE; // relative paths resolve against metadataBase
   const path = `/activities/${slug}`;
   return {
-    title,
+    title: seo.absolute ? { absolute: title } : title,
     description,
     alternates: { canonical: path },
-    openGraph: { type: 'website', siteName: SITE_NAME, title: `${title} · ${SITE_NAME}`, description, url: path, images: [image] },
-    twitter: { card: 'summary_large_image', title: `${title} · ${SITE_NAME}`, description, images: [image] },
+    openGraph: { type: 'website', siteName: SITE_NAME, title: shareTitle, description, url: path, images: [image] },
+    twitter: { card: 'summary_large_image', title: shareTitle, description, images: [image] },
   };
 }
 

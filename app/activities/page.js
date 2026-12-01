@@ -71,7 +71,9 @@ function ToursListing() {
   const toggleRef = useRef(null);
   const hideFilters = () => { setFiltersOpen(false); toggleRef.current?.focus(); };
   useEffect(() => {
-    setFiltersOpen(window.matchMedia('(min-width: 701px)').matches);
+    // links that already pick the filters (e.g. "Discover Winter Adventures"
+    // on the home page) send filters=closed, so the panel starts rolled up
+    setFiltersOpen(params.get('filters') !== 'closed' && window.matchMedia('(min-width: 701px)').matches);
     const id = requestAnimationFrame(() => requestAnimationFrame(() => setFiltersInstant(false)));
     return () => cancelAnimationFrame(id);
   }, []);
