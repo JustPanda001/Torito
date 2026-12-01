@@ -1,7 +1,7 @@
 'use client';
 
 // Contact details and a short message form. The WhatsApp number lives in
-// lib/contact.js (messages only, no calls).
+// lib/contact.js.
 //
 // The form posts to /api/contact, which emails the team (Reply-To is the
 // visitor). Sending needs an account; a signed-out visitor is shown the
@@ -105,7 +105,7 @@ export default function ContactPage() {
               ))}
               <div className="info-card">
                 <h3>{t('contact.phone')}</h3>
-                <p>{WHATSAPP_DISPLAY} {t('contact.whatsappNote')}</p>
+                <p>{WHATSAPP_DISPLAY}</p>
                 <WhatsAppButton />
                 <p className="contact-wa-note">{t('contact.replyNote')}</p>
               </div>

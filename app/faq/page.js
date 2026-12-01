@@ -8,9 +8,8 @@ import SiteFooter from '@/components/SiteFooter';
 import { useT } from '@/lib/i18n';
 import { freeCancelWindow } from '@/lib/cancelPolicy';
 
-// question n lives at faq.q<n>, its answer at faq.a<n>
-const FAQ_COUNT = 8;
-const FAQ = Array.from({ length: FAQ_COUNT }, (_, i) => [`faq.q${i + 1}`, `faq.a${i + 1}`]);
+import { FAQ_GROUPS } from '@/lib/faqGroups';
+// question n lives at faq.q<n>, its answer at faq.a<n>; topics in lib/faqGroups.js
 
 export default function FaqPage() {
   const { t, lang } = useT();
@@ -23,14 +22,19 @@ export default function FaqPage() {
           <h1 className="info-title">{t('faq.title')}</h1>
           <p className="info-lead">{t('faq.lead')}</p>
 
-          <div className="faq-list">
-            {FAQ.map(([q, a]) => (
-              <details className="faq-item" key={q}>
-                <summary>{t(q)}</summary>
-                <p>{t(a, { window: freeCancelWindow(lang) })}</p>
-              </details>
-            ))}
-          </div>
+          {FAQ_GROUPS.map((g) => (
+            <section className="faq-group" key={g.title}>
+              <h2 className="faq-group-title">{t(g.title)}</h2>
+              <div className="faq-list">
+                {g.ids.map((n) => (
+                  <details className="faq-item" key={n}>
+                    <summary>{t(`faq.q${n}`)}</summary>
+                    <p>{t(`faq.a${n}`, { window: freeCancelWindow(lang) })}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          ))}
 
           <div className="info-cta">
             <Link className="hot-btn" href="/contact">{t('faq.still')} <span aria-hidden="true">→</span></Link>

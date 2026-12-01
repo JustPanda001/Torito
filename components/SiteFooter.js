@@ -26,7 +26,7 @@ export default function SiteFooter() {
         </div>
         <div><h4>{t('nav.contact')}</h4>
           <a href="mailto:support@mtani.ge">support@mtani.ge</a>
-          <span>{WHATSAPP_DISPLAY} {t('contact.whatsappNote')}</span>
+          <span>{WHATSAPP_DISPLAY}</span>
           <WhatsAppButton variant="footer" />
           <span>{t('footer.location')}</span>
         </div>

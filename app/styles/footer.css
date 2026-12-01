@@ -34,6 +34,15 @@
 /* WhatsApp chat links (green icon inside an on-brand button) */
 .wa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
 .wa-icon { flex: none; }
-.wa-footer { display: inline-flex; align-items: center; gap: 8px; }
+/* footer: same left edge and 14px text as the other contact lines, 44px tall */
+.site-footer .wa-footer { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; font-size: 14px; line-height: 1.2; text-decoration: none; }
+.site-footer .wa-footer .wa-icon { width: 20px; height: 20px; }
+.site-footer .wa-footer span { display: inline; padding: 0; font-size: inherit; color: inherit; }
+@media (max-width: 560px) { .site-footer .wa-footer { justify-content: center; } }
+
+/* FAQ topics */
+.faq-group { margin-top: 32px; }
+.faq-group-title { margin: 0; font-size: 1.15rem; color: var(--green-500); }
+.faq-group .faq-list { margin-top: 12px; }
 .contact-ways .wa-btn { margin-top: 10px; }
 .contact-wa-note { margin: 8px 0 0; font-size: 0.9rem; opacity: 0.8; }
