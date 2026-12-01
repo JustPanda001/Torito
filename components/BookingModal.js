@@ -32,6 +32,7 @@ import '@/app/styles/lesson-pricing.css';
 import { useT } from '@/lib/i18n';
 import { refreshBadges } from '@/lib/badges';
 import { freeCancelWindow } from '@/lib/cancelPolicy';
+import { NOTES_MAX, cleanNotes, weatherDependent } from '@/lib/bookingNotes';
 
 // little burst of colour around the success tick
 const CONFETTI = Array.from({ length: 14 }, (_, i) => {
@@ -136,10 +137,12 @@ function Receipt({ receipt, email, auto = false }) {
 
 // How and when the customer pays, and the free-cancellation window: said in the
 // form and again on the "request sent" screen.
-function PayNotes() {
+function PayNotes({ weather = false }) {
   const { t, lang } = useT();
   return (
     <>
+      {/* flights: the weather can cancel them (rebook, nothing was paid) */}
+      {weather && <p className="bm-hint bm-weather" role="note">{t('booking.weatherNote')}</p>}
       <p className="bm-hint bm-pay">{t('booking.payNote')}</p>
       <p className="bm-hint">{t('booking.cancelNote', { window: freeCancelWindow(lang) })}</p>
     </>
@@ -233,6 +236,9 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   ));
   const setAnswer = (label, value) => setAnswers((prev) => ({ ...prev, [label]: value }));
   const questionsOk = answersComplete(questions, answers);
+  // the optional "Anything we should know?" box, on every bookable trip
+  const [notes, setNotes] = useState('');
+  const flies = weatherDependent(tour);
 
   // kit they have to bring themselves. Every line has to be ticked: someone
   // who turns up without a sleeping bag cannot be taken along, so this is a
@@ -328,6 +334,8 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
           // the trip's own questions; a waitlist request is only a phone
           // number, so it carries none of them
           answers: packed,
+          // free text; the server caps it and files it with the answers
+          notes: requestKind === 'waitlist' ? null : cleanNotes(notes),
           // a record that they were shown the kit list and ticked it
           confirmed_items: requestKind === 'waitlist' ? null : mustBring.map((i) => i.title),
           name: profile?.full_name ?? null,
@@ -558,9 +566,10 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
                 {Object.entries(packAnswers(questions, answers)).map(([label, value]) => (
                   <div className="bm-line" key={label}><span>{label}</span><span>{value}</span></div>
                 ))}
+                {cleanNotes(notes) && <div className="bm-line"><span>{t('booking.notesLabel')}</span><span>{cleanNotes(notes)}</span></div>}
                 <div className="bm-line bm-grand"><span>{t('booking.total')}</span><span><CountUp value={total} format={money} /></span></div>
               </div>
-              <PayNotes />
+              <PayNotes weather={flies} />
               <Receipt receipt={receipt} email={profile?.email} auto={tour.auto_confirm === true} />
             </>
           ) : (
@@ -851,6 +860,20 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
                 </section>
               )}
 
+              <section className="bm-section">
+                <h3>{t('booking.notesLabel')} <span className="bm-opt">({t('booking.notesOptional')})</span></h3>
+                <textarea
+                  className="bm-text bm-notes"
+                  rows={3}
+                  maxLength={NOTES_MAX}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={t('booking.notesPlaceholder')}
+                  aria-label={t('booking.notesLabel')}
+                />
+                <p className="bm-hint bm-notes-count">{notes.length}/{NOTES_MAX}</p>
+              </section>
+
               {needsContact && (
                 <section className="bm-section">
                   <h3>{t('booking.reachYou')}</h3>
@@ -873,7 +896,7 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
                 </div>
                 <div className="bm-line bm-grand"><span>{t('booking.total')}</span><span>{money(total)}</span></div>
                 <p className="bm-hint">{t('booking.priceNote')}</p>
-                <PayNotes />
+                <PayNotes weather={flies} />
               </section>
 
               <button

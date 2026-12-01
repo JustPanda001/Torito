@@ -128,8 +128,8 @@ export default function HomePage() {
             items={ACTIVITIES.map(([src, key, href]) => [src, t(key), href])}
             renderImage={(src) => <Pic p={src} />}
             label={t('home.catalog')}
-            prevLabel="Previous"
-            nextLabel="Next"
+            prevLabel={t('home.prev')}
+            nextLabel={t('home.next')}
           />
         </section>
 

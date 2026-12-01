@@ -13,6 +13,7 @@ import SiteFooter from '@/components/SiteFooter';
 import TourCard from '@/components/TourCard';
 import DateFilter from '@/components/DateFilter';
 import FilterIcon from '@/components/FilterIcon';
+import '@/app/styles/header-filter.css';
 import { TOURS, withDemos } from '@/lib/tours-data';
 import { seasonCovers } from '@/lib/season';
 import { supabase } from '@/lib/supabaseClient';
@@ -57,9 +58,15 @@ function ToursListing() {
   const [sub, setSub] = useState(savedOnly ? '' : wantedType);
   const subFilter = SUB_FILTERS[category] ?? null;
 
-  // closed on a phone, where it is a disclosure; the CSS keeps it open on a
-  // wide screen regardless of this
+  // open on a wide screen, collapsed on a phone. Decided once after mount;
+  // `filtersInstant` stops that first decision from animating.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersInstant, setFiltersInstant] = useState(true);
+  useEffect(() => {
+    setFiltersOpen(window.matchMedia('(min-width: 701px)').matches);
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => setFiltersInstant(false)));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   // what the count on the button means: a narrowed category, its own second
   // filter, and a date range are each one thing the visitor has chosen
@@ -170,6 +177,9 @@ function ToursListing() {
             <FilterIcon />
             <span>{t('listing.filters')}</span>
             {activeFilters > 0 && <span className="filter-count">{activeFilters}</span>}
+            <svg className="filter-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
           </button>
 
           {activeFilters > 0 && (
@@ -179,7 +189,9 @@ function ToursListing() {
           )}
         </div>
 
-        <div className={`filters${filtersOpen ? ' open' : ''}`}>
+        <div className={`filters-wrap${filtersOpen ? ' open' : ''}${filtersInstant ? ' instant' : ''}`}>
+        <div className="filters-clip" inert={!filtersOpen}>
+        <div className="filters open">
         {/* These name the three groups inside the panel, where the chips would
             otherwise run together as one block. They are drawn only on a
             phone: the wide layout already separates the rows by placing
@@ -229,6 +241,8 @@ function ToursListing() {
             <span className="filter-group-label">{t('listing.groupWhen')}</span>
             <DateFilter from={range.from} to={range.to} onChange={setRange} category={category} tours={tours} />
           </div>
+        </div>
+        </div>
         </div>
         </div>
 

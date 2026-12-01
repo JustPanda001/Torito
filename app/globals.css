@@ -2786,3 +2786,72 @@ img[src*="lessons-tezza"]{position:absolute;left:0;width:100%!important;height:a
    by the card colour, so the top blends in */
 .winter-card:has(img[src*="freeride-home"]),.activity-card:has(img[src*="freeride-home"]){background:linear-gradient(#dfe6f3,#e4eaf6)}
 img[src*="freeride-home"]{position:absolute;left:0;bottom:0;top:auto;width:100%!important;height:auto!important;object-fit:fill!important;-webkit-mask-image:linear-gradient(transparent,#000 18%);mask-image:linear-gradient(transparent,#000 18%)}
+
+/* ---------- Home hero: never under the header ---------- */
+/* The hero used to be exactly one screen tall with the text pinned to its
+   bottom. On a short screen (a laptop at 125% zoom, a browser with toolbars)
+   the text block was taller than the space left, so it grew upwards out of
+   the hero and slid under the fixed header and the logo. Now the hero is at
+   least one screen tall, keeps the header's height free at the top, and
+   grows instead when the text needs more room. */
+.hero{
+  height:auto;
+  min-height:max(520px,100vh);
+  min-height:max(520px,100svh);
+  padding-top:calc(var(--header-h) + 20px);
+}
+@media (max-width:640px){
+  .hero{min-height:max(460px,76vh);min-height:max(460px,76svh)}
+}
+/* sized by the screen's height as well as its width, so a short laptop
+   screen gets a heading that leaves room for the text and buttons */
+.hero h1{font-size:clamp(34px,min(6vw,10.5vh),76px);overflow-wrap:break-word}
+.hero p{max-width:min(560px,100%);font-size:clamp(15px,min(1.6vw,2.8vh),20px)}
+@media (max-height:700px) and (min-width:641px){
+  .hero-content{padding-bottom:clamp(32px,7vh,72px)}
+  .hero h1{margin-bottom:12px}
+  .hero p{margin-bottom:22px}
+}
+/* buttons wrap to full-width rows on a phone rather than overflowing with a
+   long Georgian or Russian label */
+.hero-ctas > a{max-width:100%;text-align:center}
+@media (max-width:420px){
+  .hero-ctas > a{flex:1 1 100%;padding-left:20px;padding-right:20px}
+}
+
+/* ---------- Big headings in Georgian, Russian and Chinese ---------- */
+/* Georgian (Mkhedruli) has no capitals: most letters sit between the
+   baseline and a short x-height, with tall ascenders and descenders on a
+   few. Fonts give every line room for both, so at the English line-height a
+   two-line Georgian heading looks like two separate lines with a hole
+   between them. A tighter line-height and a slightly smaller size make it
+   read as one block, the way the English capitals do. */
+:lang(ka) .hero h1{
+  font-size:clamp(32px,min(5.4vw,9.2vh),68px);
+  line-height:.98;letter-spacing:0;
+}
+:lang(ka) :is(.section-title,.winter-head h2,.hot-text h2,.info-title,.info-hero-text h1,
+  .feature-text h3,.listing-head h1,.detail-head-left h1,.auth-card h1,.detail-block h2){
+  line-height:1.15;letter-spacing:0;
+}
+/* Cyrillic capitals are as tall as Latin ones but the words run longer */
+:lang(ru) .hero h1{font-size:clamp(32px,min(5.6vw,10vh),72px);line-height:1.02}
+/* Chinese is set solid: the characters fill their em box, so the Latin
+   negative tracking only crowds them */
+:lang(zh-Hans) .hero h1,:lang(zh) .hero h1{letter-spacing:.02em;line-height:1.1}
+
+/* ---------- Long words and labels never run out of their box ---------- */
+/* Georgian and Russian words are long; a button or card title wraps rather
+   than pushing past its edge or the screen's */
+.btn-pill,.btn-ghost,.hot-btn,.link-more,.book-btn,.auth-btn,.social-btn{
+  max-width:100%;white-space:normal;overflow-wrap:break-word;text-align:center;
+}
+.winter-card-label strong,.winter-card-label em,.hot-tile-label strong,.activity-card span,
+.feature-text h3,.section-title,.winter-head h2,.hot-text h2,.info-card h3,.faq-item summary,
+.legal-sec h2,.mybk-title,.tour-title{overflow-wrap:break-word;hyphens:auto}
+.winter-head > div{min-width:0;flex:1 1 420px}
+/* the country-code picker: "+995 · GEO" broke onto two lines at 108px and
+   stood taller than the number field beside it */
+.dial-select{flex:0 0 auto;min-width:108px}
+.dial-btn{white-space:nowrap;height:100%}
+.section-head .section-title{min-width:0}

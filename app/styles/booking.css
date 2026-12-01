@@ -102,3 +102,16 @@
   .dial-list button{min-height:44px}
   .date-btn{min-height:44px}
 }
+
+/* optional "Anything we should know?" box */
+.booking-modal .bm-notes{display:block;resize:vertical;min-height:84px;line-height:1.5}
+.booking-modal .bm-opt{font-weight:400;font-size:13px;color:var(--ink-soft)}
+.booking-modal .bm-notes-count{text-align:right;margin-top:4px}
+
+/* flights depend on the weather: said plainly, not as small print */
+.booking-modal .bm-hint.bm-weather,
+.trip-weather{
+  margin:12px 0 14px;padding:10px 14px;border-radius:12px;
+  border:1px solid var(--line);border-left:4px solid var(--blue-500,#3b82c4);
+  background:var(--surface-2);color:var(--ink);font-size:14px;line-height:1.5;
+}

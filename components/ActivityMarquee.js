@@ -14,15 +14,21 @@
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
+import '@/app/styles/header-filter.css';
 
 const SPEED = 58;        // px per second
 const NUDGE_MS = 650;    // how long an arrow nudge takes
+
+const FRICTION_MS = 325;  // swipe momentum decay time constant
 
 const easeOut = (t) => 1 - (1 - t) ** 3;
 
 export default function ActivityMarquee({ items, renderImage, label, prevLabel, nextLabel }) {
   const track = useRef(null);
-  const state = useRef({ x: 0, paused: false, nudge: null });
+  const state = useRef({
+    x: 0, paused: false, nudge: null,
+    dragging: false, vel: 0, drag: null, moved: false,
+  });
 
   useEffect(() => {
     let raf;
@@ -41,7 +47,14 @@ export default function ActivityMarquee({ items, renderImage, label, prevLabel, 
           const t = Math.min(1, (now - s.nudge.start) / NUDGE_MS);
           s.x = s.nudge.from + (s.nudge.to - s.nudge.from) * easeOut(t);
           if (t === 1) s.nudge = null;
+        } else if (s.dragging) {
+          // the finger is on it: it follows the finger, nothing else moves it
+        } else if (Math.abs(s.vel) > 25) {
+          // swipe momentum, easing out; auto-scroll resumes once it dies down
+          s.x += (s.vel * dt) / 1000;
+          s.vel *= Math.exp(-dt / FRICTION_MS);
         } else if (!s.paused) {
+          s.vel = 0;
           s.x -= (SPEED * dt) / 1000;
         }
 
@@ -74,6 +87,50 @@ export default function ActivityMarquee({ items, renderImage, label, prevLabel, 
 
   const pause = (on) => { state.current.paused = on; };
 
+  // Touch / pen swipe. A tap passes straight through to the link; once the
+  // finger has moved a few pixels sideways it becomes a drag.
+  const onPointerDown = (e) => {
+    if (e.pointerType === 'mouse') return;
+    const s = state.current;
+    s.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastT: performance.now(), active: false };
+    s.vel = 0;
+    s.nudge = null;
+    s.moved = false;
+    s.paused = true; // paused for as long as it is touched
+  };
+  const onPointerMove = (e) => {
+    const s = state.current;
+    const d = s.drag;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.active) {
+      if (Math.abs(e.clientX - d.x) < 6 || Math.abs(e.clientX - d.x) < Math.abs(e.clientY - d.y)) return;
+      d.active = true;
+      s.dragging = true;
+      s.moved = true;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+    }
+    const now = performance.now();
+    const dx = e.clientX - d.lastX;
+    s.x += dx;
+    const dt = Math.max(1, now - d.lastT);
+    s.vel = s.vel * 0.6 + ((dx / dt) * 1000) * 0.4; // smoothed px/s
+    d.lastX = e.clientX;
+    d.lastT = now;
+  };
+  const onPointerEnd = (e) => {
+    const s = state.current;
+    if (!s.drag || s.drag.id !== e.pointerId) return;
+    // a pause before lifting means no momentum
+    if (performance.now() - s.drag.lastT > 90) s.vel = 0;
+    s.drag = null;
+    s.dragging = false;
+    s.paused = false;
+  };
+  // a swipe must not also open the card it ended on
+  const onClickCapture = (e) => {
+    if (state.current.moved) { e.preventDefault(); e.stopPropagation(); state.current.moved = false; }
+  };
+
   return (
     <div className="activity-marquee" role="region" aria-label={label}>
       <button type="button" className="marquee-arrow prev" aria-label={prevLabel} onClick={() => nudge(-1)}>
@@ -81,9 +138,14 @@ export default function ActivityMarquee({ items, renderImage, label, prevLabel, 
       </button>
       <div
         className="activity-window"
-        onMouseEnter={() => pause(true)}
-        onMouseLeave={() => pause(false)}
-        onFocus={() => pause(true)}
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') pause(true); }}
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse') pause(false); }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onClickCapture={onClickCapture}
+        onFocus={(e) => { if (e.target.matches?.(':focus-visible')) pause(true); }}
         onBlur={() => pause(false)}
       >
         <div className="activity-track" ref={track}>

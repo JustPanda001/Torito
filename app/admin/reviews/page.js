@@ -1,6 +1,7 @@
 'use client';
 
-// Admin: approve or reject reviews before the public sees them.
+// Admin: approve or reject reviews. Reviews of 4 and 5 stars go live on their
+// own; 1 to 3 stars wait here. Any review can be rejected (hidden) at any time.
 //
 // New reviews, and approved ones their author has edited, arrive as 'pending'
 // (the moderate_tour_review trigger in REVIEWS-MODERATION.sql sets that). The
@@ -28,7 +29,7 @@ const TABS = [
 ];
 
 const EMPTY = {
-  pending: ['reviews.emptyPending', 'Nothing is waiting. New and edited reviews will appear here.'],
+  pending: ['reviews.emptyPending', 'Nothing is waiting. Reviews of 1 to 3 stars will appear here.'],
   approved: ['reviews.emptyApproved', 'No approved reviews yet.'],
   rejected: ['reviews.emptyRejected', 'No rejected reviews.'],
 };

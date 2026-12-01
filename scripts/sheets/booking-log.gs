@@ -10,6 +10,11 @@
 // Manage deployments -> edit -> Version: New version -> Deploy. Steps in
 // BOOKING-DELIVERY-SETUP.md, "Instructors tab".
 
+// One tab per TRIP (named after the trip, not the option picked): all
+// paragliding bookings land in one tab, with the option in the Option column.
+// Option, Notes (the visitor's "Anything we should know?") and Answers are
+// columns added at the end; older tabs get the headers on their next booking.
+
 const SECRET = 'put-your-own-random-string-here';
 
 // The separate spreadsheet that also gets every instructor assignment: the
@@ -41,6 +46,7 @@ const HEADERS = [
   'created_at', 'kind', 'tour_title', 'tour_slug', 'wanted_date',
   'lesson_time', 'people', 'skill_level', 'lesson_type', 'total',
   'name', 'email', 'phone', 'ref', 'status', 'instructor',
+  'option', 'notes', 'answers',
 ];
 const REF_COL = HEADERS.indexOf('ref') + 1;               // 14
 const STATUS_COL = HEADERS.indexOf('status') + 1;         // 15
@@ -94,9 +100,11 @@ function doPost(e) {
     }
 
     const row = HEADERS.map(function (key) {
-      return literal(body[key]);
+      return literal(cellValue(body, key));
     });
-    addTo(tabFor(body.tour_title), row);
+    // one tab per TRIP: the option (Classic flight, Acro flight ...) is a
+    // column, not a tab of its own
+    addTo(tabFor(tripName(body)), row);
     addTo(tabFor(ALL_TAB), row);
 
     if (body.instructor_row) {
@@ -276,8 +284,37 @@ function paintRow(sheet, r, status) {
     .setFontColor(look.font);
 }
 
+// What goes in one cell. Most are the posted field as it is; "answers" is the
+// trip's own questions as one line (the visitor's free-text note has its own
+// column, so it is left out of that line).
+const NOTES_LABEL = 'Anything we should know';
+function cellValue(body, key) {
+  if (key !== 'answers') return body[key];
+  const a = body.answers;
+  if (!a || typeof a !== 'object') return '';
+  return Object.keys(a)
+    .filter(function (k) { return k !== NOTES_LABEL; })
+    .map(function (k) { return k + ': ' + a[k]; })
+    .join('; ');
+}
+
+// The trip's own name, without the option. The site sends it as trip_title;
+// an older post only has tour_title ("Trip - Option", with an em dash), so the part after the
+// last em dash is cut off then.
+function tripName(body) {
+  if (body.trip_title) return body.trip_title;
+  return stripOption(body.tour_title);
+}
+
+function stripOption(title) {
+  const t = String(title || '');
+  const i = t.lastIndexOf(' ' + String.fromCharCode(8212) + ' ');
+  return i > 0 ? t.slice(0, i) : t;
+}
+
 // One tab per trip, made the first time that trip is booked, and named after
-// it. Renaming a trip in the admin panel starts a new tab.
+// it (not after the option picked). Renaming a trip in the admin panel starts
+// a new tab.
 function tabFor(title) {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   const name = String(title || 'Other').replace(/[:\\\/?*\[\]']/g, ' ').trim().slice(0, 90) || 'Other';
@@ -338,7 +375,7 @@ function splitOldRows() {
   const rows = old.getRange(2, 1, old.getLastRow() - 1, cols).getValues();
   rows.forEach(function (row) {
     while (row.length < HEADERS.length) row.push('');
-    addTo(tabFor(row[2]), row);
+    addTo(tabFor(stripOption(row[2])), row);
     addTo(tabFor(ALL_TAB), row);
   });
 }
@@ -356,6 +393,7 @@ const WIDTHS = {
   created_at: 150, kind: 90, tour_title: 230, tour_slug: 190, wanted_date: 110,
   lesson_time: 90, people: 70, skill_level: 110, lesson_type: 140, total: 90,
   name: 200, email: 220, phone: 150, ref: 130, status: 100, instructor: 150,
+  option: 140, notes: 300, answers: 300,
 };
 
 // The phone column is forced to plain text: a number starting with "+" is

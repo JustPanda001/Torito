@@ -8,10 +8,10 @@
 // Only the star count is required. A visitor who wants to leave four stars and
 // nothing else should not have to write a paragraph to do it.
 //
-// Reviews are checked by the team before the public sees them
-// (REVIEWS-MODERATION.sql). The dialog says so plainly: after posting, and
-// whenever the visitor reopens it while their review is still waiting, so it
-// never looks live when it is not.
+// Reviews of 4 and 5 stars go live at once; 1 to 3 stars are checked by the
+// team first (REVIEWS-AUTO-APPROVE.sql decides, in the database). The dialog
+// says which: after posting, and whenever the visitor reopens it while their
+// review is still waiting, so it never looks live when it is not.
 
 import { useEffect, useState } from 'react';
 import { Star } from './Stars';

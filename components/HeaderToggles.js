@@ -7,9 +7,10 @@
 // before first paint, so there is no flash of the wrong theme. This component
 // only reads the value back and flips it.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { FlagGE, FlagUS, FlagRU, FlagCN } from './Flags';
+import '@/app/styles/header-filter.css';
 
 export function ThemeToggle() {
   const { t } = useT();
@@ -96,6 +97,55 @@ export function LanguageRow() {
     <div className="lang-row">
       <span className="lang-row-label">{tr(t, 'lang.label', 'Language')}</span>
       <LanguagePicker />
+    </div>
+  );
+}
+
+// Header button: globe + current code, opens the four-language list.
+const CODES = { en: 'EN', ka: 'ქა', ru: 'RU', zh: '中' };
+
+export function LanguageMenu() {
+  const { t, lang } = useT();
+  const [open, setOpen] = useState(false);
+  const wrap = useRef(null);
+  const label = tr(t, 'lang.label', 'Language');
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (!wrap.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => {
+      if (e.key === 'Escape') { setOpen(false); wrap.current?.querySelector('.lang-btn')?.focus(); }
+    };
+    document.addEventListener('click', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('click', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  return (
+    <div className="lang-menu" ref={wrap}>
+      <button
+        type="button"
+        className="lang-btn"
+        aria-expanded={open}
+        aria-haspopup="true"
+        title={label}
+        aria-label={`${label}: ${CODES[lang] || lang}`}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z" />
+        </svg>
+        <span>{CODES[lang] || lang}</span>
+      </button>
+      {open && (
+        <div className="lang-drop">
+          <LanguagePicker onPick={() => setOpen(false)} />
+        </div>
+      )}
     </div>
   );
 }

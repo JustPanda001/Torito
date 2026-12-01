@@ -1,0 +1,59 @@
+/* Header language button, Filters panel animation, marquee touch. Imported by
+   the components that need it. */
+
+/* ---------- Language button (header) ---------- */
+.lang-menu{position:relative}
+.lang-btn{
+  display:flex;align-items:center;gap:5px;height:36px;padding:0 10px;
+  border:0;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;font-weight:700;
+  background:var(--green-100);color:var(--ink);
+}
+.lang-btn:hover{background:var(--green-300)}
+.lang-btn:focus-visible{outline:3px solid var(--green-300);outline-offset:2px}
+.site-header:not(.solid) .lang-btn{background:rgba(255,255,255,.22);color:#fff}
+.lang-btn svg{flex-shrink:0}
+.lang-drop{
+  position:absolute;top:calc(100% + 8px);right:0;z-index:60;min-width:190px;
+  max-width:calc(100vw - 24px);padding:6px;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.22);
+}
+.lang-drop .lang-picker{grid-template-columns:1fr}
+
+/* the language picker no longer lives in the profile menu */
+.account-drop .lang-row{display:none}
+
+/* narrow header: the heart moves into the profile menu, language stays */
+@media (max-width:479px){
+  .header-actions > .saved-btn{display:none}
+  .account-drop .drop-fav{display:flex}
+}
+@media (min-width:480px){
+  .account-drop .drop-fav{display:none}
+}
+@media (max-width:339px){
+  .header-actions > .head-toggle{display:none}
+  .account-drop .drop-prefs{display:flex}
+  .lang-btn{padding:0 8px}
+}
+
+/* ---------- Filters panel: animated collapse ---------- */
+/* Height animates via grid rows (0fr -> 1fr) so the panel's natural height is
+   used. The inner .filters keeps class "open" so its styles always apply. */
+.filters-wrap{
+  display:grid;grid-template-rows:0fr;
+  transition:grid-template-rows .24s ease-out;
+}
+.filters-wrap.open{grid-template-rows:1fr}
+.filters-wrap.instant{transition:none}
+.filters-clip{overflow:hidden;min-height:0;visibility:hidden;transition:visibility 0s .24s}
+.filters-wrap.open .filters-clip{visibility:visible;transition-delay:0s}
+.filters-wrap.instant .filters-clip{transition:none}
+.filter-toggle .filter-chev{transition:transform .24s ease-out;flex-shrink:0}
+.filter-toggle[aria-expanded="true"] .filter-chev{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){
+  .filters-wrap,.filters-clip,.filter-toggle .filter-chev{transition:none}
+}
+
+/* ---------- Marquee: swipe on touch ---------- */
+.activity-window{touch-action:pan-y}

@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import AccountMenu from './AccountMenu';
 import SearchSuggest from './SearchSuggest';
-import { ThemeToggle } from './HeaderToggles';
+import { ThemeToggle, LanguageMenu } from './HeaderToggles';
 import { useT } from '@/lib/i18n';
 import { useFavorites } from '@/lib/favorites';
 import { Bang, useBangLabel } from '@/lib/badges';
@@ -134,10 +134,11 @@ export default function SiteHeader({ solid = false }) {
           <SearchSuggest query={query} open={typing} onPick={pickSuggestion} onSeeAll={() => submitSearch({ preventDefault() {} })} />
         </form>
 
-        {/* order, left to right: theme, favorites, profile (far right).
-            The language picker lives in the profile menu only. */}
+        {/* order, left to right: theme, language, favorites, profile.
+            Under 480px favorites moves into the profile menu (CSS). */}
         <div className="header-actions">
           <ThemeToggle />
+          <LanguageMenu />
 
           {/* on very narrow phones this moves into the account menu */}
           <Link

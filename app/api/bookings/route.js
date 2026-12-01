@@ -47,6 +47,7 @@ import { SITE_URL } from '@/lib/siteUrl';
 import { inSeason } from '@/lib/season';
 import { SAME_DAY_LEAD_MINUTES } from '@/lib/lessons';
 import { sendTelegram } from '@/lib/telegram';
+import { NOTES_ANSWER, cleanNotes, weatherDependent } from '@/lib/bookingNotes';
 import { AUTO_CONFIRM_SECONDS, autoConfirm } from '@/lib/bookingStatus';
 import { assignInstructor, alertUnassigned, disciplineOf, lessonShape } from '@/lib/instructors';
 
@@ -349,6 +350,12 @@ export async function POST(request) {
     console.warn(`Booking total differs: browser said ${body.total}, server says ${total} (${slug})`);
   }
 
+  // the optional "Anything we should know?" box: capped here, filed with the
+  // answers under one fixed label so admin, email, Telegram and the sheet all
+  // show it. A waitlist request carries none.
+  const notes = kind !== 'waitlist' ? cleanNotes(body.notes) : null;
+  const withNotes = (a) => (notes ? { ...(a ?? {}), [NOTES_ANSWER]: notes } : a);
+
   const row = {
     tour_slug: trip.slug,
     tour_title: clean(bookingTitle(trip, option), 200),
@@ -363,7 +370,7 @@ export async function POST(request) {
     lesson_type: clean(body.lesson_type, 40),
     // the hours of a rate-table lesson ride with the answers (no column for
     // them); ours, checked above, win over anything the post put there
-    answers: hours != null
+    answers: withNotes(hours != null
       ? {
         ...(cleanAnswers(body.answers) ?? {}),
         [HOURS_ANSWER]: String(hours),
@@ -373,7 +380,7 @@ export async function POST(request) {
       : steps
         // the package plan, as checked above, wins over anything posted
         ? { ...(cleanAnswers(body.answers) ?? {}), ...packageAnswers(steps, pkg) }
-        : cleanAnswers(body.answers),
+        : cleanAnswers(body.answers)),
     confirmed_items: cleanItems(body.confirmed_items),
     user_id: user.id,
     name: clean(body.name, 120) ?? clean(user.user_metadata?.full_name, 120),
@@ -441,7 +448,14 @@ export async function POST(request) {
   // ref and status are what the sheet uses to find this row again when the
   // admin confirms or declines it; status is the column default, 'new'
   // category is for the sheet only (it keeps winter trips); it is not a column of the row
-  const record = { ...row, id: saved.id, ref, status: saved.status ?? 'new', created_at: saved.created_at, category: trip.category ?? null };
+  // trip_title (the trip without its option) and option are for the sheet only:
+  // it keeps one tab per trip and the option in a column; neither is a column of the row
+  const record = {
+    ...row, id: saved.id, ref, status: saved.status ?? 'new', created_at: saved.created_at, category: trip.category ?? null,
+    trip_title: clean(bookingTitle(trip, null), 200), option: option?.name ?? null, notes,
+    // the request email adds the weather note for flights
+    weather: weatherDependent(trip),
+  };
   const site = SITE_URL;
 
   // "Assign instructors" (admin, per trip): who teaches it. Never blocks the

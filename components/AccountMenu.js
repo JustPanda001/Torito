@@ -10,19 +10,16 @@ import { currentProfile, signOut } from '@/lib/supabaseClient';
 import { useT } from '@/lib/i18n';
 import { useFavorites } from '@/lib/favorites';
 import { Bang, useAccountBadges, useBangLabel } from '@/lib/badges';
-import { ThemeToggle, LanguageRow, tr } from './HeaderToggles';
+import { ThemeToggle, tr } from './HeaderToggles';
 
 // Language is only here (no flag in the header), for signed-in and signed-out
 // visitors. The theme toggle in this block shows only on very narrow phones
 // (CSS), where the header row has no room for its own.
 function Prefs() {
   return (
-    <>
-      <LanguageRow />
-      <div className="drop-prefs">
-        <ThemeToggle />
-      </div>
-    </>
+    <div className="drop-prefs">
+      <ThemeToggle />
+    </div>
   );
 }
 

@@ -82,7 +82,7 @@ function demoAsRow(t) {
     itinerary: t.itinerary ?? [], itinerary_mode: t.itinerary_mode ?? null,
     included: t.included ?? [], excluded: t.excluded ?? [], required_items: t.required_items ?? [],
     options: t.options ?? [], compare: t.compare ?? [], booking_fields: t.booking_fields ?? [],
-    slot_limit: t.slot_limit ?? '1', published: true, auto_confirm: false, assign_instructors: false,
+    slot_limit: t.slot_limit ?? '1', published: true, booking_closed: false, auto_confirm: false, assign_instructors: false,
   };
 }
 
@@ -470,6 +470,7 @@ export default function AdminPage() {
     // team-only booking switches (see app/api/bookings/route.js); a box the
     // form does not show for this category saves as off
     row.auto_confirm = Boolean(e.currentTarget.elements.auto_confirm?.checked);
+    row.booking_closed = Boolean(e.currentTarget.elements.booking_closed?.checked);
     row.assign_instructors = Boolean(e.currentTarget.elements.assign_instructors?.checked);
     // the slug is the page address: capitals or a trailing space break the
     // link (a trip went to "Page not found" that way), so it is always cleaned
@@ -950,6 +951,11 @@ export default function AdminPage() {
             <label className="check">
               <input type="checkbox" name="published" defaultChecked />
               <span>Published (visible on the site)</span>
+            </label>
+
+            <label className="check">
+              <input type="checkbox" name="booking_closed" />
+              <span>Booking closed (the trip stays visible but cannot be booked)</span>
             </label>
 
             <label className="check">

@@ -34,6 +34,7 @@ import { localizeTour } from '@/lib/trip-translations';
 import { hourlyRates, groupRates, lowestPerPerson } from '@/lib/lessons';
 import PackageBuilder from '@/components/PackageBuilder';
 import { packageSteps, defaultChoices } from '@/lib/packageBuilder';
+import { weatherDependent } from '@/lib/bookingNotes';
 
 // date locale per site language
 const DATE_LOCALE = { en: 'en-GB', ka: 'ka-GE', ru: 'ru-RU', zh: 'zh-CN' };
@@ -363,6 +364,9 @@ export default function TourPage({ params }) {
                 )}
               </div>
             )}
+
+            {/* flights: the weather decides, and the visitor should know before booking */}
+            {weatherDependent(tour) && <p className="trip-weather" role="note">{t('booking.weatherNote')}</p>}
 
             {bookable ? (
               <button
