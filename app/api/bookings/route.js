@@ -278,8 +278,10 @@ export async function POST(request) {
     }
     const given = body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {};
     for (const q of bookingQuestions(trip)) {
-      if (!q.required || q.type === 'number' || (timeQ && q.label === timeQ.label)) continue;
+      if (q.type === 'number' || (timeQ && q.label === timeQ.label)) continue;
       const value = typeof given[q.label] === 'string' ? given[q.label].trim() : '';
+      // a choice closed for now is refused on optional questions too
+      if (!q.required && !(value && q.type === 'choice' && Array.isArray(q.closed) && q.closed.includes(value))) continue;
       if (!value || (q.type === 'choice' && (!q.options.includes(value) || (Array.isArray(q.closed) && q.closed.includes(value))))) {
         return Response.json({ error: `Please answer "${q.label}".` }, { status: 400 });
       }
@@ -515,7 +517,7 @@ async function alreadyTaken(supabase, row, tour, hours, days = 1) {
   // run past it is refused, booked_slots() or not
   if (row.lesson_time) {
     const offered = timeQuestion(tour, bookingQuestions(tour))?.options ?? [];
-    if (!fitsDay(row.lesson_time, hours ?? 1, offered)) {
+    if (!fitsDay(row.lesson_time, hours ?? 1, offered, lessonHours(tour).min)) {
       return 'Sorry — a lesson that long would run past closing time. Please pick an earlier time or fewer hours.';
     }
   }

@@ -61,16 +61,24 @@ export async function generateMetadata({ params }) {
   // the page's own language for the generic title and the summary
   const view = localizeTour(trip, lang);
   // a keyword or admin title is the whole Google title (no " · MTANI" suffix added)
-  const title = seo.title || view.title + (view.subtitle ? ` — ${view.subtitle}` : '');
+  // the subtitle only when it adds something ("Koruldi Lakes Camp — Koruldi
+  // lakes camp" repeated itself)
+  const same = (a, b) => a.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const sub = view.subtitle && !same(view.title).includes(same(view.subtitle)) ? view.subtitle : '';
+  const title = seo.title || view.title + (sub ? ` — ${sub}` : '');
   const text = (view.summary || '').replace(/\s+/g, ' ').trim();
-  const description = seo.description || (text.length > 160 ? `${text.slice(0, 157).trimEnd()}...` : text || undefined);
+  // cut at a word, not mid-word, to stay inside Google's ~155 characters
+  const cut = (s) => (s.length > 155 ? `${s.slice(0, 152).replace(/\s+\S*$/, '').replace(/[,;:.\-–—]+$/, '')}…` : s);
+  const description = seo.description ? cut(seo.description) : (text ? cut(text) : undefined);
   const shareTitle = seo.absolute ? title : `${title} · ${SITE_NAME}`;
   const photo = (trip.gallery && trip.gallery[0]) || trip.cover_image;
   const image = photo ? encodeURI(photo) : OG_IMAGE; // relative paths resolve against metadataBase
   const plain = `/activities/${slug}`;
   const path = tripPath(slug, lang);
   return {
-    title: seo.absolute ? { absolute: title } : title,
+    // the " · MTANI" suffix is added here: app/activities/layout.js sets its own
+    // title, which stops the root '%s · MTANI' template reaching this page
+    title: { absolute: seo.absolute ? title : `${title} · ${SITE_NAME}` },
     description,
     alternates: { canonical: path, languages: languageAlternates(plain) },
     openGraph: {
@@ -103,7 +111,12 @@ function offerFor(row, url) {
     // a range typed in admin: a price specification, never a made-up single price
     const p = parseLabel(label);
     if (!p) return null;
-    return { '@type': 'Offer', ...base, priceSpecification: { '@type': 'PriceSpecification', minPrice: p.min, maxPrice: p.max, priceCurrency: p.currency } };
+    // a range (Svaneti "$1,700 – $2,500"): lowest and highest price, which
+    // Google accepts for a product without one fixed price
+    if (p.max > p.min) {
+      return { '@type': 'AggregateOffer', ...base, lowPrice: p.min, highPrice: p.max, priceCurrency: p.currency };
+    }
+    return { '@type': 'Offer', ...base, price: p.min, priceCurrency: p.currency };
   }
   const hourly = hourlyRates(row);
   if (hourly) {

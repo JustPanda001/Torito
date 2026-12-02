@@ -435,7 +435,7 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
     setTip(null); setTipOut(false);
     const times = (timeQ?.options ?? []).filter((slot) => !avail.tooLong(slot, h));
     const last = times[times.length - 1];
-    const close = closingTime(timeQ?.options);
+    const close = closingTime(timeQ?.options, lessonHours(tour).min);
     const text = last
       ? `A ${h}-hour lesson has to end by ${close}, so the latest start is ${last}. Add hours and the late times close.`
       : `A ${h}-hour lesson would run past ${close}. Pick fewer hours.`;
@@ -959,11 +959,11 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   );
 }
 
-/** The hour a lesson day ends: one hour after the last start time offered. */
-function closingTime(options) {
+/** The hour a lesson day ends: the shortest lesson after the last start time offered. */
+function closingTime(options, minHours = 1) {
   const mins = (options ?? []).map((o) => { const [h, m] = String(o).split(':').map(Number); return h * 60 + (m || 0); })
     .filter(Number.isFinite);
   if (!mins.length) return 'closing time';
-  const end = Math.max(...mins) + 60;
+  const end = Math.max(...mins) + Math.max(1, minHours) * 60;
   return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
 }

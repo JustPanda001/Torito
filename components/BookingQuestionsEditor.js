@@ -100,8 +100,13 @@ export default function BookingQuestionsEditor({ rows, onChange }) {
             <label className="field">
               <span className="field-label">Choices</span>
               <input
-                value={(row.options ?? []).join(', ')}
-                onChange={(e) => set(i, 'options', e.target.value.split(',').map((s) => s.trim()))}
+                // the text stays exactly as typed (a space before the next word
+                // used to vanish, "Half day" became "Halfday"); the choices are
+                // read from it on every change
+                value={row.optionsText ?? (row.options ?? []).join(', ')}
+                onChange={(e) => onChange(rows.map((r, j) => (j === i
+                  ? { ...r, optionsText: e.target.value, options: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) }
+                  : r)))}
                 placeholder="09:00, 10:00, 11:00"
               />
               <span className="field-hint">Separate them with commas</span>
