@@ -161,9 +161,6 @@ export default function ActivityMarquee({ items, renderImage, label, prevLabel, 
             </Link>
           )))}
         </div>
-        {/* soft blur over the cards as they leave and arrive */}
-        <span className="marquee-blur left" aria-hidden="true" />
-        <span className="marquee-blur right" aria-hidden="true" />
       </div>
       <button type="button" className="marquee-arrow next" aria-label={nextLabel} onClick={() => nudge(1)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>

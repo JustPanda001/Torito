@@ -2552,6 +2552,7 @@ a.feature-img:hover img{transform:scale(1.04)}
 /* admin: a number question's lowest / highest / word, side by side */
 .bq-number{display:grid;grid-template-columns:1fr 1fr 2fr;gap:12px}
 .bq-number .field-hint{grid-column:1/-1}
+.bq-closed{display:flex;flex-wrap:wrap;gap:6px 18px}
 @media (max-width:600px){.bq-number{grid-template-columns:1fr 1fr}}
 
 /* section title with a "See all" button on the right */
@@ -2701,18 +2702,13 @@ html:has(body.modal-open){overflow:hidden}
 .activity-marquee{position:relative}
 .activity-window{
   position:relative;overflow:hidden;padding:10px 0 26px;margin:-10px 0 -26px;
-  /* cards fade out at the left edge and fade in on the right */
-  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);
-          mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);
+  /* a short soft fade at each edge, so the arrows sit on it */
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);
+          mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);
 }
 .activity-track{display:flex;gap:18px;width:max-content;will-change:transform}
 .activity-track .activity-card{flex:0 0 clamp(220px,24vw,340px)}
 .js .activity-track .activity-card,.js .reveal:not(.visible) .activity-track .activity-card{opacity:1;transform:none}
-/* a blur that grows toward each edge, on top of the fade */
-.marquee-blur{position:absolute;top:0;bottom:0;width:32px;pointer-events:none;z-index:2;
-  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
-.marquee-blur.left{left:0;-webkit-mask-image:linear-gradient(to right,#000 25%,transparent);mask-image:linear-gradient(to right,#000 25%,transparent)}
-.marquee-blur.right{right:0;width:32px;-webkit-mask-image:linear-gradient(to left,#000 25%,transparent);mask-image:linear-gradient(to left,#000 25%,transparent)}
 /* the arrows sit over the edges, vertically centred on the cards */
 .marquee-arrow{
   position:absolute;top:calc(50% - 8px);transform:translateY(-50%);z-index:3;
@@ -2728,8 +2724,6 @@ html:has(body.modal-open){overflow:hidden}
 .marquee-arrow.prev{left:-6px}
 .marquee-arrow.next{right:-6px}
 @media (max-width:640px){
-  .activity-window{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%)}
-  .marquee-blur,.marquee-blur.right{width:16px}
   /* two cards fit side by side on a phone */
   .activity-track .activity-card{flex-basis:150px}
   .activity-track .activity-card span{top:12px;left:12px;right:10px;font-size:14px}

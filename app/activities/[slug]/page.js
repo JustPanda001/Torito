@@ -37,7 +37,7 @@ import { localizedPath } from '@/lib/locale';
 import { hourlyRates, groupRates, lowestPerPerson } from '@/lib/lessons';
 import PackageBuilder from '@/components/PackageBuilder';
 import { packageSteps, defaultChoices } from '@/lib/packageBuilder';
-import { weatherDependent } from '@/lib/bookingNotes';
+import { weatherDependent, flexibleLength } from '@/lib/bookingNotes';
 import WhatsAppButton from '@/components/WhatsAppButton';
 
 // date locale per site language
@@ -383,6 +383,7 @@ export default function TourPage({ params }) {
 
             {/* flights: the weather decides, and the visitor should know before booking */}
             {weatherDependent(tour) && <p className="trip-weather" role="note">{t('booking.weatherNote')}</p>}
+            {flexibleLength(tour) && <p className="trip-weather" role="note">{t('booking.flexibleNote')}</p>}
 
             {bookable ? (
               <button

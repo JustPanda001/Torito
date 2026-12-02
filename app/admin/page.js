@@ -570,6 +570,8 @@ export default function AdminPage() {
         required: Boolean(q.required),
         hint: (q.hint ?? '').trim(),
         hintStrong: Boolean(q.hintStrong),
+        ...((q.type ?? 'choice') === 'choice' && Array.isArray(q.closed) && q.closed.some((c) => (q.options ?? []).includes(c))
+          ? { closed: q.closed.filter((c) => (q.options ?? []).includes(c)) } : {}),
         ...numberLimits({ ...q, type: q.type ?? 'choice' }),
         ...(q.role && (q.type ?? 'choice') === 'number' ? { role: q.role } : {}),
       }))

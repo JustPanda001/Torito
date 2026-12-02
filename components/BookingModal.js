@@ -690,17 +690,22 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
 
                   {q.type === 'choice' && (
                     <div className="bm-choices">
-                      {q.options.map((choice) => (
-                        <button
-                          key={choice}
-                          type="button"
-                          className={`chip${answers[q.label] === choice ? ' active' : ''}`}
-                          aria-pressed={answers[q.label] === choice}
-                          onClick={() => setAnswer(q.label, choice)}
-                        >
-                          {choice}
-                        </button>
-                      ))}
+                      {q.options.map((choice) => {
+                        const closed = Array.isArray(q.closed) && q.closed.includes(choice);
+                        return (
+                          <button
+                            key={choice}
+                            type="button"
+                            className={`chip${answers[q.label] === choice ? ' active' : ''}`}
+                            aria-pressed={answers[q.label] === choice}
+                            disabled={closed}
+                            title={closed ? t('booking.choiceClosed') : undefined}
+                            onClick={() => setAnswer(q.label, choice)}
+                          >
+                            {choice}{closed && <small> ({t('booking.choiceClosed')})</small>}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
 

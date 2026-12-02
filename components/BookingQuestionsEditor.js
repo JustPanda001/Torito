@@ -107,6 +107,27 @@ export default function BookingQuestionsEditor({ rows, onChange }) {
               <span className="field-hint">Separate them with commas</span>
             </label>
           )}
+          {/* a choice can be shown but closed for now, e.g. SNOWBOARD with no instructor */}
+          {(row.type ?? 'choice') === 'choice' && (row.options ?? []).filter(Boolean).length > 1 && (
+            <div className="field">
+              <span className="field-label">Closed for now</span>
+              <div className="bq-closed">
+                {(row.options ?? []).filter(Boolean).map((o) => (
+                  <label key={o} className="check">
+                    <input
+                      type="checkbox"
+                      checked={(row.closed ?? []).includes(o)}
+                      onChange={(e) => set(i, 'closed', e.target.checked
+                        ? [...(row.closed ?? []), o]
+                        : (row.closed ?? []).filter((c) => c !== o))}
+                    />
+                    {' '}{o}
+                  </label>
+                ))}
+              </div>
+              <span className="field-hint">Ticked choices still show on the trip but cannot be picked</span>
+            </div>
+          )}
 
           {/* a counter's limits and the word after it, e.g. 2 to 8 "hours" */}
           {row.type === 'number' && (

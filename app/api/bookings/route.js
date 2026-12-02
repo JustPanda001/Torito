@@ -280,7 +280,7 @@ export async function POST(request) {
     for (const q of bookingQuestions(trip)) {
       if (!q.required || q.type === 'number' || (timeQ && q.label === timeQ.label)) continue;
       const value = typeof given[q.label] === 'string' ? given[q.label].trim() : '';
-      if (!value || (q.type === 'choice' && !q.options.includes(value))) {
+      if (!value || (q.type === 'choice' && (!q.options.includes(value) || (Array.isArray(q.closed) && q.closed.includes(value))))) {
         return Response.json({ error: `Please answer "${q.label}".` }, { status: 400 });
       }
     }
