@@ -11,6 +11,9 @@ export default function PairListEditor({
   label, hint, rows, onChange, titleLabel = 'Title', notePlaceholder, addLabel = 'Add',
   // what to call each row — "Day 2" on a trek, "Stop 2" on a day tour
   numberLabel = null, headExtra = null,
+  // a paragraph rather than a line (guide sections, FAQ answers)
+  longNote = false,
+  emptyText = 'Nothing added — the page will fall back to the usual entries for this category.',
 }) {
   const set = (i, key, value) => {
     const next = rows.map((r, j) => (j === i ? { ...r, [key]: value } : r));
@@ -27,7 +30,7 @@ export default function PairListEditor({
 
       {rows.length === 0 && (
         <p className="form-note">
-          Nothing added — the page will fall back to the usual entries for this category.
+          {emptyText}
         </p>
       )}
 
@@ -43,12 +46,22 @@ export default function PairListEditor({
               placeholder={titleLabel}
               aria-label={titleLabel}
             />
-            <input
-              value={row.note ?? ''}
-              onChange={(e) => set(i, 'note', e.target.value)}
-              placeholder={notePlaceholder}
-              aria-label="Detail"
-            />
+            {longNote ? (
+              <textarea
+                rows={4}
+                value={row.note ?? ''}
+                onChange={(e) => set(i, 'note', e.target.value)}
+                placeholder={notePlaceholder}
+                aria-label="Detail"
+              />
+            ) : (
+              <input
+                value={row.note ?? ''}
+                onChange={(e) => set(i, 'note', e.target.value)}
+                placeholder={notePlaceholder}
+                aria-label="Detail"
+              />
+            )}
           </div>
 
           <div className="pair-btns">

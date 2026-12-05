@@ -85,6 +85,7 @@ function demoAsRow(t) {
     summary: t.summary ?? null, lat: t.lat ?? null, lng: t.lng ?? null, strava: t.strava ?? null,
     itinerary: t.itinerary ?? [], itinerary_mode: t.itinerary_mode ?? null,
     included: t.included ?? [], excluded: t.excluded ?? [], required_items: t.required_items ?? [],
+    guide: t.guide ?? [], faq: t.faq ?? [],
     options: t.options ?? [], compare: t.compare ?? [], booking_fields: t.booking_fields ?? [],
     slot_limit: t.slot_limit ?? '1', published: true, booking_closed: false, auto_confirm: false, assign_instructors: false,
   };
@@ -197,6 +198,9 @@ export default function AdminPage() {
   const [itinerary, setItinerary] = useState([]);
   const [included, setIncluded] = useState([]);
   const [excluded, setExcluded] = useState([]);
+  // the longer text under the trip page, and its questions and answers
+  const [guide, setGuide] = useState([]);
+  const [faq, setFaq] = useState([]);
   // what this trip's booking window asks, beyond a date and a headcount
   const [bookingFields, setBookingFields] = useState([]);
   // the page body, for the section navigator to read its headings from
@@ -392,6 +396,8 @@ export default function AdminPage() {
     setGroup(parseGroupSize(tour.group_size));
     setGroupText(parseGroupSize(tour.group_size) ? '' : String(tour.group_size ?? ''));
     setRequiredItems(asPairs(tour.required_items));
+    setGuide(asPairs(tour.guide));
+    setFaq(asPairs(tour.faq));
     setOptions(Array.isArray(tour.options) ? tour.options.map((o) => ({ ...o, price: o.price ?? '' })) : []);
     setCompare(Array.isArray(tour.compare) ? tour.compare : []);
     setTranslations(tour.translations && typeof tour.translations === 'object' ? tour.translations : {});
@@ -473,6 +479,8 @@ export default function AdminPage() {
     setNoTimes(false);
     setSlotLimits(null);
     setRequiredItems([]);
+    setGuide([]);
+    setFaq([]);
     setRates(noRates());
     setGroupPrices([]);
     setGroup(null);
@@ -557,6 +565,8 @@ export default function AdminPage() {
     row.included = pairs(included);
     row.excluded = pairs(excluded);
     row.required_items = pairs(requiredItems);
+    row.guide = pairs(guide);
+    row.faq = pairs(faq);
     row.itinerary_mode = itinMode;
     row.translations = cleanTranslations(translations);
 
@@ -660,6 +670,8 @@ export default function AdminPage() {
     itinerary: lessonForm ? [] : pairRows(itinerary),
     included: pairRows(included),
     excluded: pairRows(excluded),
+    guide: pairRows(guide),
+    faq: pairRows(faq),
     options: savedOptions,
     compare: savedOptions.length
       ? compare
@@ -1120,6 +1132,34 @@ export default function AdminPage() {
 
             <section className="admin-section" data-pv="included">
               <InclusionEditor kind="excluded" category={category} rows={excluded} onChange={setExcluded} />
+            </section>
+
+            <section className="admin-section" data-pv="guide">
+              <PairListEditor
+                label="Guide sections"
+                hint="Longer text for visitors and Google, shown under the trip as sections that open on a tap. A heading and a paragraph each."
+                rows={guide}
+                onChange={setGuide}
+                titleLabel="What a lesson looks like"
+                notePlaceholder="A paragraph or two. Line breaks are kept."
+                addLabel="Add a section"
+                longNote
+                emptyText="No guide sections — the page shows none."
+              />
+            </section>
+
+            <section className="admin-section" data-pv="faq">
+              <PairListEditor
+                label="Questions and answers"
+                hint="Shown on the trip page and sent to Google as an FAQ. Only real answers; Google penalises text visitors cannot see."
+                rows={faq}
+                onChange={setFaq}
+                titleLabel="Do I need a lift pass?"
+                notePlaceholder="The answer"
+                addLabel="Add a question"
+                longNote
+                emptyText="No questions — the page shows no FAQ."
+              />
             </section>
 
             <section className="admin-section" data-pv="bring">

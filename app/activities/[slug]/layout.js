@@ -25,6 +25,7 @@ import { TOURS } from '@/lib/tours-data';
 import { SITE_NAME, SITE_URL, OG_IMAGE, jsonLd, breadcrumbJsonLd } from '@/lib/seo';
 import { LANG_HEADER, OG_LOCALE, SITE_LOCALES, prefixLang, tripPath, localizedPath, languageAlternates } from '@/lib/locale';
 import { localizeTour } from '@/lib/trip-translations';
+import { pairOf } from '@/lib/tripTranslationFields';
 import tripStrings from '@/lib/strings/trip';
 import { priceLabel } from '@/lib/pricing';
 import { hourlyRates, groupRates } from '@/lib/lessons';
@@ -169,7 +170,15 @@ async function tripJsonLd(row, lang = 'en') {
     [words?.['trip.crumbCatalog'] ?? 'Activities', '/activities'],
     [name, path],
   ]);
-  return [trip, crumbs];
+  // the questions shown on the page, as Google's FAQ type (same text, never more)
+  const faq = (Array.isArray(view.faq) ? view.faq : []).map(pairOf).filter(([q, ans]) => q && ans);
+  if (!faq.length) return [trip, crumbs];
+  const faqLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map(([q, ans]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: ans } })),
+  };
+  return [trip, crumbs, faqLd];
 }
 
 export default async function TripLayout({ children, params }) {

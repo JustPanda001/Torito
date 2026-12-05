@@ -33,6 +33,7 @@ import { itineraryMode } from '@/lib/itinerary';
 import { filled } from '@/lib/filled';
 import { useT } from '@/lib/i18n';
 import { localizeTour } from '@/lib/trip-translations';
+import { pairOf } from '@/lib/tripTranslationFields';
 import { localizedPath } from '@/lib/locale';
 import { hourlyRates, groupRates, lowestPerPerson } from '@/lib/lessons';
 import PackageBuilder from '@/components/PackageBuilder';
@@ -250,6 +251,10 @@ export default function TourPage({ params }) {
   const facts = allFacts.filter(([, , value]) => filled(value));
   const info = allInfo.filter(([, value]) => filled(value));
   const mustBring = requiredItems(tour);
+  // longer text and questions, typed in admin (tours.guide / tours.faq)
+  const pairList = (list) => (Array.isArray(list) ? list : []).map(pairOf).filter(([a, b]) => a && b);
+  const guide = pairList(view.guide);
+  const faq = pairList(view.faq);
   const itinMode = itineraryMode(tour);
 
   return (
@@ -522,6 +527,36 @@ export default function TourPage({ params }) {
                   )}
                 </tbody>
               </table>
+            </div>
+          </section>
+        )}
+
+        {/* Below the booking essentials, closed until tapped: the page stays
+            short for people who only want to book, and Google still reads it */}
+        {guide.length > 0 && (
+          <section className="detail-block trip-guide">
+            <h2>{t('trip.guide')}</h2>
+            <div className="fold-list">
+              {guide.map(([head, text]) => (
+                <details className="fold" key={head}>
+                  <summary>{head}</summary>
+                  <p>{text}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {faq.length > 0 && (
+          <section className="detail-block trip-faq" id="faq">
+            <h2>{t('trip.faq')}</h2>
+            <div className="fold-list">
+              {faq.map(([q, a]) => (
+                <details className="fold" key={q}>
+                  <summary>{q}</summary>
+                  <p>{a}</p>
+                </details>
+              ))}
             </div>
           </section>
         )}
