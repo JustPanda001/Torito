@@ -30,10 +30,9 @@ const nextConfig = {
       ]),
     ];
   },
-  // Security headers on every page (SEC-05). The Content-Security-Policy is in
-  // report-only mode first: browsers only warn about what it would block, so
-  // nothing breaks while we watch it; switch the name to
-  // "Content-Security-Policy" once the console shows no warnings.
+  // Security headers on every page (SEC-05). The Content-Security-Policy is
+  // enforced since 2026-12-05 (it ran report-only first with no warnings); a
+  // new outside script, frame or API must be added to the list below.
   async headers() {
     const csp = [
       "default-src 'self'",
@@ -56,7 +55,7 @@ const nextConfig = {
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
         { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
-        { key: 'Content-Security-Policy-Report-Only', value: csp },
+        { key: 'Content-Security-Policy', value: csp },
       ],
     }];
   },
