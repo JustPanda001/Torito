@@ -1042,6 +1042,41 @@ export default function AdminPage() {
                       <textarea name="seo_description" rows={3} maxLength={200} placeholder={def.description} />
                       <span className="field-hint">About 150 characters fit</span>
                     </label>
+                    {/* the same two boxes for the /ka, /ru and /zh pages; kept in
+                        the trip's translations, so no extra columns */}
+                    {[['ka', 'Georgian'], ['ru', 'Russian'], ['zh', 'Chinese']].map(([code, name]) => {
+                      const tr = translations?.[code] ?? {};
+                      const local = keywordSeo({
+                        slug: (draft.slug ?? '').trim(), price: draft.price, price_label: draft.price_label,
+                        duration: draft.duration, options: options.map((o) => ({ ...o, price: o.price === '' ? NaN : Number(o.price) })),
+                      }, code);
+                      const setTr = (key, value) => setTranslations((prev) => ({
+                        ...prev, [code]: { ...(prev?.[code] ?? {}), [key]: value },
+                      }));
+                      return (
+                        <div className="seo-lang" key={code}>
+                          <label className="field">
+                            <span className="field-label">Google title · {name}</span>
+                            <input
+                              maxLength={70}
+                              value={tr.seo_title ?? ''}
+                              onChange={(e) => setTr('seo_title', e.target.value)}
+                              placeholder={local?.title ?? `Uses the ${name} trip title`}
+                            />
+                          </label>
+                          <label className="field">
+                            <span className="field-label">Google description · {name}</span>
+                            <textarea
+                              rows={2}
+                              maxLength={200}
+                              value={tr.seo_description ?? ''}
+                              onChange={(e) => setTr('seo_description', e.target.value)}
+                              placeholder={local?.description ?? `Uses the ${name} summary`}
+                            />
+                          </label>
+                        </div>
+                      );
+                    })}
                   </>
                 );
               })()}
