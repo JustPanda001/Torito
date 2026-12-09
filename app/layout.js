@@ -16,6 +16,7 @@ import { Noto_Sans_Georgian } from 'next/font/google';
 import OfflineBanner from '@/components/OfflineBanner';
 import AccountPrompt from '@/components/AccountPrompt';
 import ChatWidget from '@/components/ChatWidget';
+import CookieBanner from '@/components/CookieBanner';
 import { LanguageProvider } from '@/lib/i18n';
 import { FavoritesProvider } from '@/lib/favorites';
 import { RatingsProvider } from '@/lib/ratings';
@@ -83,6 +84,9 @@ const GA_ID = 'G-56EE4GS6VN';
 const GA_SCRIPT = `
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
+// consent mode: no analytics cookies until the visitor accepts (CookieBanner)
+gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+try { if (localStorage.getItem('cookie-consent') === 'granted') gtag('consent', 'update', { analytics_storage: 'granted' }); } catch (e) {}
 gtag('js', new Date());
 gtag('config', '${GA_ID}');`;
 
@@ -113,6 +117,7 @@ export default async function RootLayout({ children }) {
               <ChatWidget />
               <AccountPrompt />
               <OfflineBanner />
+              <CookieBanner />
             </RatingsProvider>
           </FavoritesProvider>
         </LanguageProvider>
