@@ -37,11 +37,11 @@ const nextConfig = {
     const csp = [
       "default-src 'self'",
       // the dev server (npm run dev) needs eval for hot reload; production never gets it
-      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"} https://accounts.google.com https://strava-embeds.com`,
+      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"} https://accounts.google.com https://strava-embeds.com https://www.googletagmanager.com`,
       "style-src 'self' 'unsafe-inline' https://accounts.google.com",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://archive-api.open-meteo.com https://photon.komoot.io https://accounts.google.com https://api.pwnedpasswords.com",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://archive-api.open-meteo.com https://photon.komoot.io https://accounts.google.com https://api.pwnedpasswords.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
       "frame-src https://accounts.google.com https://www.strava.com https://strava-embeds.com https://www.openstreetmap.org",
       "frame-ancestors 'none'",
       "base-uri 'self'",

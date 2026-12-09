@@ -79,6 +79,13 @@ const THEME_SCRIPT = `
   } catch (e) {}
 })();`;
 
+const GA_ID = 'G-56EE4GS6VN';
+const GA_SCRIPT = `
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${GA_ID}');`;
+
 export default async function RootLayout({ children }) {
   // /ka, /ru and /zh URLs (middleware.js): the language is known on the
   // server, so <html lang> and the first paint are already right
@@ -88,6 +95,9 @@ export default async function RootLayout({ children }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(ORGANIZATION_JSON_LD) }} />
+        {/* Google Analytics 4 (property "MTANI") */}
+        <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} />
+        <script dangerouslySetInnerHTML={{ __html: GA_SCRIPT }} />
       </head>
       {/*
         Browser extensions (ColorZilla, Grammarly and friends) add attributes to
