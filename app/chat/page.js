@@ -217,14 +217,28 @@ export default function ChatAdminPage() {
               </div>
 
               <form className="chat-form" onSubmit={send}>
-                <input
+                <textarea
+              rows={1}
+              onKeyDown={(e) => {
+                // Enter sends, Shift+Enter breaks the line; on phones Enter is a new line
+                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+                if (window.matchMedia('(pointer: coarse)').matches) return;
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+                e.currentTarget.style.height = '';
+              }}
+              onInput={(e) => {
+                const el = e.currentTarget;
+                el.style.height = 'auto';
+                el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+              }}
+
                   value={reply}
                   onChange={(e) => setReply(e.target.value)}
                   placeholder={activeId ? 'Write a reply…' : 'Pick a conversation first'}
                   aria-label="Reply"
                   autoComplete="off"
-                  enterKeyHint="send"
-                  disabled={!activeId}
+                                    disabled={!activeId}
                 />
                 <button type="submit" disabled={!activeId || sending} aria-label="Send">
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">

@@ -59,7 +59,7 @@
   .chat-widget.open .chat-form button{width:44px;height:44px}
 
   /* 16px or more, or iOS zooms the whole page in when the input is tapped */
-  .chat-form input{font-size:16px}
+  .chat-form input,.chat-form textarea{font-size:16px}
 
   /* BRIEF "Chat open state": nothing of the trip page shows through or on top
      of the chat. The booking card (Book a lesson / Ask a question) is the only
