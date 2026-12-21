@@ -31,7 +31,7 @@
 import { after } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { bookingRef } from '@/lib/bookingRef';
-import { isBookable } from '@/lib/bookable';
+import { isBookable, whatsappOnly } from '@/lib/bookable';
 import { TOURS } from '@/lib/tours-data';
 import { tourOptions } from '@/lib/options';
 import { bookingTitle, bookingTotal, findOption, priceLabel, unitPrice } from '@/lib/pricing';
@@ -246,6 +246,9 @@ export async function POST(request) {
   const { trip } = found;
   if (!isBookable(trip)) {
     return Response.json({ error: 'That trip cannot be booked right now.' }, { status: 400 });
+  }
+  if (whatsappOnly(trip)) {
+    return Response.json({ error: 'This trip is booked on WhatsApp. Please write to us there.' }, { status: 400 });
   }
 
   // All the browser gets to say about price is WHICH option it picked, by name;

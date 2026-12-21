@@ -21,7 +21,7 @@ import ReviewModal from '@/components/ReviewModal';
 import { findTour, fromRow } from '@/lib/tours-data';
 import { useServerTrip } from '@/components/ServerTrip';
 import { money } from '@/lib/season';
-import { isBookable } from '@/lib/bookable';
+import { isBookable, bookableOnline, whatsappOnly } from '@/lib/bookable';
 import { priceLabel, priceLabelText } from '@/lib/pricing';
 import { creditsFor } from '@/lib/photo-credits';
 import { isLesson, isTimed } from '@/lib/lessons';
@@ -180,7 +180,7 @@ export default function TourPage({ params }) {
     const wantBook = params.get('book') === '1';
     const wantRate = params.get('rate') === '1';
     if (!wantBook && !wantRate) return;
-    if (wantBook) { if (isBookable(tour)) setBooking(true); }
+    if (wantBook) { if (bookableOnline(tour)) setBooking(true); }
     else setRating(true);
     router.replace(pathname, { scroll: false });
   }, [profile, tour, router, pathname]);
@@ -204,6 +204,9 @@ export default function TourPage({ params }) {
   const full = tour.spots_left === 0;
   // only winter and transfers can be booked this season; the rest stay visible
   const bookable = isBookable(tour);
+  // arranged on WhatsApp: the booking button opens a chat, no form
+  const viaWhatsapp = bookable && whatsappOnly(tour);
+  const waMessage = t('contact.whatsappTripMsg').replace('{trip}', name);
   const credits = creditsFor([tour.cover_image, ...(tour.gallery || [])]);
   const lesson = isLesson(tour);
 
@@ -390,7 +393,9 @@ export default function TourPage({ params }) {
             {weatherDependent(tour) && <p className="trip-weather" role="note">{t('booking.weatherNote')}</p>}
             {flexibleLength(tour) && <p className="trip-weather" role="note">{t('booking.flexibleNote')}</p>}
 
-            {bookable ? (
+            {viaWhatsapp ? (
+              <WhatsAppButton message={waMessage} label={t('trip.bookWhatsapp')} />
+            ) : bookable ? (
               <button
                 type="button"
                 className={`book-btn${full ? ' secondary' : ''}`}
@@ -406,7 +411,7 @@ export default function TourPage({ params }) {
               </>
             )}
             <button type="button" className="book-btn secondary" onClick={() => openChat(tour)}>{t('detail.ask')}</button>
-            <WhatsAppButton variant="secondary" message={t('contact.whatsappTripMsg').replace('{trip}', name)} />
+            {!viaWhatsapp && <WhatsAppButton variant="secondary" message={waMessage} />}
           </aside>
         </div>
 
@@ -600,7 +605,7 @@ export default function TourPage({ params }) {
         </section>
       </main>
 
-      {building && steps && bookable && !full && (
+      {building && steps && bookable && !viaWhatsapp && !full && (
         <PackageBuilder
           steps={steps}
           base={chosen ? chosen.price : tour.price}
@@ -614,7 +619,7 @@ export default function TourPage({ params }) {
           }}
         />
       )}
-      {booking && bookable && <BookingModal tour={tour} option={chosen} pkg={pkg} onClose={() => setBooking(false)} />}
+      {booking && bookable && !viaWhatsapp && <BookingModal tour={tour} option={chosen} pkg={pkg} onClose={() => setBooking(false)} />}
       {rating && (
         <ReviewModal
           tour={tour}

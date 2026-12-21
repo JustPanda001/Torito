@@ -24,7 +24,7 @@ import { DEFAULT_DIAL, phoneDigits } from '@/lib/dial-codes';
 import DialSelect from './DialSelect';
 import { answersComplete, bookingQuestions, initialAnswer, numberBounds, packAnswers } from '@/lib/bookingQuestions';
 import { requiredItems } from '@/lib/requiredItems';
-import { isBookable } from '@/lib/bookable';
+import { bookableOnline } from '@/lib/bookable';
 import { bookingTitle, bookingTotal, hourlyRate, priceLabel, priceLabelText, unitPrice } from '@/lib/pricing';
 import { packageSteps, packageAnswers } from '@/lib/packageBuilder';
 import { groupMax, disciplineOf } from '@/lib/groups';
@@ -402,7 +402,7 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
 
   // a trip that cannot be booked this season never gets a dialog, even if
   // something else (a ?book=1 link, a stale button) tries to open one
-  const blocked = !isBookable(tour);
+  const blocked = !bookableOnline(tour);
   useEffect(() => { if (blocked) onClose(); }, [blocked, onClose]);
 
   const total = bookingTotal(tour, option, people, rates ? hours : null, pkg, daysQ ? days : 1);

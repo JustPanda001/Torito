@@ -87,7 +87,7 @@ function demoAsRow(t) {
     included: t.included ?? [], excluded: t.excluded ?? [], required_items: t.required_items ?? [],
     guide: t.guide ?? [], faq: t.faq ?? [],
     options: t.options ?? [], compare: t.compare ?? [], booking_fields: t.booking_fields ?? [],
-    slot_limit: t.slot_limit ?? '1', published: true, booking_closed: false, auto_confirm: false, assign_instructors: false,
+    slot_limit: t.slot_limit ?? '1', published: true, booking_closed: false, whatsapp_only: false, auto_confirm: false, assign_instructors: false,
   };
 }
 
@@ -511,6 +511,7 @@ export default function AdminPage() {
     // form does not show for this category saves as off
     row.auto_confirm = Boolean(e.currentTarget.elements.auto_confirm?.checked);
     row.booking_closed = Boolean(e.currentTarget.elements.booking_closed?.checked);
+    row.whatsapp_only = Boolean(e.currentTarget.elements.whatsapp_only?.checked);
     row.assign_instructors = Boolean(e.currentTarget.elements.assign_instructors?.checked);
     // the slug is the page address: capitals or a trailing space break the
     // link (a trip went to "Page not found" that way), so it is always cleaned
@@ -1204,6 +1205,11 @@ export default function AdminPage() {
             <label className="check">
               <input type="checkbox" name="booking_closed" />
               <span>Booking closed (the trip stays visible but cannot be booked)</span>
+            </label>
+
+            <label className="check">
+              <input type="checkbox" name="whatsapp_only" />
+              <span>Book on WhatsApp only (the booking button opens a WhatsApp chat with you; the website takes no bookings for this trip)</span>
             </label>
 
             <label className="check">
