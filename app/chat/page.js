@@ -11,6 +11,7 @@ import Link from 'next/link';
 import MtaniLogo from '@/components/MtaniLogo';
 import SiteHeader from '@/components/SiteHeader';
 import Linkify from '@/components/Linkify';
+import ReplyBox from '@/components/ReplyBox';
 import { supabase, currentProfile, friendlyError } from '@/lib/supabaseClient';
 import { purgeOldChats, CHAT_TTL_HOURS } from '@/lib/chatExpiry';
 import { usePhoneSheet } from '@/components/ChatWidget';
@@ -216,35 +217,19 @@ export default function ChatAdminPage() {
                 ))}
               </div>
 
-              <form className="chat-form" onSubmit={send}>
-                <textarea
-              rows={1}
-              onKeyDown={(e) => {
-                // Enter sends, Shift+Enter breaks the line; on phones Enter is a new line
-                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
-                if (window.matchMedia('(pointer: coarse)').matches) return;
-                e.preventDefault();
-                e.currentTarget.form?.requestSubmit();
-                e.currentTarget.style.height = '';
-              }}
-              onInput={(e) => {
-                const el = e.currentTarget;
-                el.style.height = 'auto';
-                el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-              }}
-
+              <form className="chat-form chat-form-checked" onSubmit={send}>
+                <ReplyBox
                   value={reply}
-                  onChange={(e) => setReply(e.target.value)}
+                  onChange={setReply}
+                  disabled={!activeId}
                   placeholder={activeId ? 'Write a reply…' : 'Pick a conversation first'}
-                  aria-label="Reply"
-                  autoComplete="off"
-                                    disabled={!activeId}
-                />
-                <button type="submit" disabled={!activeId || sending} aria-label="Send">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M4 12l16-8-6 8 6 8z" />
-                  </svg>
-                </button>
+                >
+                  <button type="submit" disabled={!activeId || sending} aria-label="Send">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M4 12l16-8-6 8 6 8z" />
+                    </svg>
+                  </button>
+                </ReplyBox>
               </form>
             </div>
           </div>

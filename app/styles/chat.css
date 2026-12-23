@@ -109,3 +109,31 @@
 @media (prefers-reduced-motion:reduce){
   .chat-widget.open .chat-panel{animation:none}
 }
+
+/* ---- admin reply box: underlined mistakes and suggestions (components/ReplyBox.js) ---- */
+.chat-form.chat-form-checked{flex-direction:column;align-items:stretch}
+.chat-form-row{display:flex;gap:8px;align-items:flex-end}
+.write-box{position:relative;flex:1;min-width:0;display:flex}
+.write-box textarea{width:100%;box-sizing:border-box}
+/* same box and type as the textarea, or the lines drift off the words */
+.write-marks{
+  position:absolute;top:0;left:0;height:100%;box-sizing:border-box;
+  margin-left:1.5px;padding:10.5px 14px 9px;font:inherit;font-size:14px;line-height:1.4;
+  white-space:pre-wrap;overflow-wrap:break-word;overflow:hidden;color:transparent;pointer-events:none;
+}
+.write-marks mark{
+  color:transparent;background:none;border-radius:3px;
+  text-decoration:underline wavy #e5484d 1.5px;text-underline-offset:3px;text-decoration-skip-ink:none;
+}
+.write-marks mark.grammar{text-decoration-color:#3b82f6}
+.write-marks mark.on{background:rgba(229,72,77,.14)}
+.write-marks mark.grammar.on{background:rgba(59,130,246,.16)}
+.write-tip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 4px;font-size:13px;color:var(--ink-soft)}
+.write-tip-text{margin-right:2px;overflow-wrap:anywhere}
+.write-tip-text b{color:var(--ink)}
+.chat-form .write-tip button,.chat-thread.sheet .chat-form .write-tip button{
+  width:auto;height:auto;min-height:32px;padding:4px 12px;border-radius:999px;font:inherit;font-size:13px;font-weight:600;
+}
+.chat-form .write-tip .write-skip{background:none;border:1px solid var(--line);color:var(--ink-soft)}
+.chat-form .write-tip .write-skip:hover{background:var(--surface-2);color:var(--ink)}
+@media (max-width:640px){.write-marks{font-size:16px}}
