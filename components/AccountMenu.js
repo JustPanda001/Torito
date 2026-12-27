@@ -143,6 +143,12 @@ export default function AccountMenu() {
             <span>{profile.email}</span>
           </div>
 
+          {(isAdmin || profile.role === 'staff') && (
+            <Link href="/staff" className="admin-link" onClick={() => setOpen(false)}>
+              {tr(t, 'account.teamCalendar', 'Booking calendar')}
+            </Link>
+          )}
+
           {isAdmin && (
             <Link href="/admin" className="admin-link" onClick={() => setOpen(false)}>
               {t('account.adminPanel')}

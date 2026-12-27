@@ -5,7 +5,7 @@ import Link from 'next/link';
 import MtaniLogo from '@/components/MtaniLogo';
 import { useRouter } from 'next/navigation';
 import { safeNext } from '@/lib/safeNext';
-import { supabase } from '@/lib/supabaseClient';
+import { supabase, currentProfile } from '@/lib/supabaseClient';
 import { useT } from '@/lib/i18n';
 import SocialSignIn from '@/components/SocialSignIn';
 
@@ -58,11 +58,17 @@ export default function LoginPage() {
 
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
+    if (error) { setBusy(false); setNote({ error: true, err: error }); return; }
 
-    if (error) { setNote({ error: true, err: error }); return; }
+    // the team lands on the booking calendar, unless they came from a page
+    let to = nextUrl();
+    if (to === '/') {
+      const role = await currentProfile().then((p) => p?.role).catch(() => null);
+      if (role === 'admin' || role === 'staff') to = '/staff';
+    }
+    setBusy(false);
     // replace, so Back does not return to the sign-in form
-    router.replace(nextUrl());
+    router.replace(to);
   }
 
   return (

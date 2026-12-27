@@ -170,7 +170,7 @@ export default function ChatWidget() {
   const inputRef = useRef(null);
 
   // the admin pages have their own chat UI; two panels at once would be silly
-  const hidden = Boolean(pathname?.startsWith('/admin') || pathname?.startsWith('/chat'));
+  const hidden = Boolean(pathname?.startsWith('/admin') || pathname?.startsWith('/staff') || pathname?.startsWith('/chat'));
   const shown = open && !hidden;
   const { phone, sheetRef } = usePhoneSheet(shown, logRef);
 
