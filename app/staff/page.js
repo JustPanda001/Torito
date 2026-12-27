@@ -244,11 +244,11 @@ export default function StaffCalendarPage() {
                         className={chipClass(cell.b, cell.b.days.some((x) => warned.has(`${x}:${cell.b.id}`)))}
                         style={cell.span > 1 ? { width: `calc(${cell.span * 100}% + ${(cell.span - 1) * 13}px)` } : undefined}
                       >
-                        <b>{cell.b.startText}</b> <span>{cell.b.people}p{cell.b.total != null ? ` · ${money(cell.b.total)}` : ''}{cell.b.days.length > 1 ? ` · ${cell.b.days.length} days` : ''}</span>
+                        <b>{cell.b.paid_at ? '✓ ' : ''}{cell.b.startText}</b> <span>{cell.b.people}p{cell.b.total != null ? ` · ${money(cell.b.total)}` : ''}{cell.b.days.length > 1 ? ` · ${cell.b.days.length} days` : ''}</span>
                       </span>
                     ) : <span key={`gap${i}`} className="sc-chip gap" aria-hidden="true">&nbsp;</span>))}
                     {lanes[key].slice(MAX_ROWS).some(Boolean) && <span className="sc-more">+{lanes[key].slice(MAX_ROWS).filter(Boolean).length} more</span>}
-                    {list.length > 0 && <span className={`sc-count${list.some((b) => warned.has(`${key}:${b.id}`)) ? ' warn' : ''}`}>{list.length}</span>}
+                    {list.length > 0 && <span className={`sc-count${list.some((b) => warned.has(`${key}:${b.id}`)) ? ' warn' : list.every((b) => b.paid_at) ? ' paid' : ''}`}>{list.length}</span>}
                   </button>
                 );
               })}
@@ -276,7 +276,7 @@ export default function StaffCalendarPage() {
                       className={`${chipClass(b, warned.has(`${key}:${b.id}`))} big`}
                       onClick={() => { setDay(d); setView('day'); }}
                     >
-                      <b>{b.timeText}</b>
+                      <b>{b.paid_at ? '✓ ' : ''}{b.timeText}</b>
                       <span>{b.tour_title}</span>
                       <span>{people(b.people)}{b.total != null && b.days[0] === key ? ` · ${money(b.total)}` : ''}</span>
                       {b.days.length > 1 && <span>Day {b.days.indexOf(key) + 1} of {b.days.length}{b.days[0] === key ? ', one price' : `, price on ${shortDay(dayOf(b.days[0]))}`}</span>}
@@ -296,7 +296,7 @@ export default function StaffCalendarPage() {
 }
 
 function chipClass(b, warn) {
-  return ['sc-chip', b.mine && 'mine', b.status === 'new' && 'waiting', warn && 'warn'].filter(Boolean).join(' ');
+  return ['sc-chip', b.mine && 'mine', b.status === 'new' && 'waiting', b.paid_at && 'paid', warn && 'warn'].filter(Boolean).join(' ');
 }
 
 function Agenda({ day, list, loading, warned, isAdmin, saving, onPaid }) {
@@ -331,7 +331,7 @@ function BookingCard({ b, dayNo, warn, isAdmin, saving, onPaid }) {
   ].filter(Boolean);
   const note = a['Anything we should know'];
   return (
-    <li className={`sc-card${b.mine ? ' mine' : ''}${warn ? ' warn' : ''}`}>
+    <li className={`sc-card${b.mine ? ' mine' : ''}${b.paid_at ? ' paid' : ''}${warn ? ' warn' : ''}`}>
       <div className="sc-when">
         <strong>{b.timeText}</strong>
         {b.days.length > 1 && <span>Day {dayNo} of {b.days.length}</span>}
