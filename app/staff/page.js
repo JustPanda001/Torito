@@ -15,7 +15,7 @@ import SiteHeader from '@/components/SiteHeader';
 import { supabase, currentProfile, friendlyError } from '@/lib/supabaseClient';
 import { bookingRef } from '@/lib/bookingRef';
 import { addDays, fmtDate, iso, money, monthStart, tbilisiNow } from '@/lib/season';
-import { byDay, dayOf, findWarnings, readBooking, totals, whatsappDigits } from '@/lib/staffCalendar';
+import { byDay, dayOf, findWarnings, readBooking, totals, weekLanes, whatsappDigits } from '@/lib/staffCalendar';
 import './staff.css';
 
 const VIEWS = [['month', 'Month'], ['week', 'Week'], ['day', 'Day']];
@@ -27,6 +27,7 @@ const REFRESH_MS = 60_000;
 const weekStart = (d) => addDays(d, -((d.getDay() + 6) % 7));
 const longDay = (d) => fmtDate(d, 'en', { weekday: 'long', day: 'numeric', month: 'long' });
 const shortDay = (d) => fmtDate(d, 'en', { day: 'numeric', month: 'short' });
+const MAX_ROWS = 3;
 const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
 /** The six (or five) full weeks a month's page shows. */
@@ -101,6 +102,11 @@ export default function StaffCalendarPage() {
     return [...TEAM, ...[...others].sort()];
   }, [all, who]);
   const days = useMemo(() => byDay(shown), [shown]);
+  const lanes = useMemo(() => {
+    const out = {};
+    for (let i = 0; i < grid.length; i += 7) Object.assign(out, weekLanes(shown, grid.slice(i, i + 7).map(iso)));
+    return out;
+  }, [shown, grid]);
   const today = iso(tbilisiNow().today);
   // warnings look at every booking, also while one person's are shown
   const warnings = useMemo(() => findWarnings(all, today), [all, today]);
@@ -231,12 +237,17 @@ export default function StaffCalendarPage() {
                     onClick={() => setDay(d)}
                   >
                     <span className="sc-num">{d.getDate()}</span>
-                    {list.slice(0, 3).map((b) => (
-                      <span key={b.id} className={chipClass(b, warned.has(`${key}:${b.id}`))}>
-                        <b>{b.startText}</b> <span>{b.people}p{b.total != null ? ` · ${money(b.total)}` : ''}</span>
+                    {lanes[key].slice(0, MAX_ROWS).map((cell, i) => (cell?.span ? (
+                      // a bar over several days is drawn once, from its first day
+                      <span
+                        key={cell.b.id}
+                        className={chipClass(cell.b, cell.b.days.some((x) => warned.has(`${x}:${cell.b.id}`)))}
+                        style={cell.span > 1 ? { width: `calc(${cell.span * 100}% + ${(cell.span - 1) * 13}px)` } : undefined}
+                      >
+                        <b>{cell.b.startText}</b> <span>{cell.b.people}p{cell.b.total != null ? ` · ${money(cell.b.total)}` : ''}{cell.b.days.length > 1 ? ` · ${cell.b.days.length} days` : ''}</span>
                       </span>
-                    ))}
-                    {list.length > 3 && <span className="sc-more">+{list.length - 3} more</span>}
+                    ) : <span key={`gap${i}`} className="sc-chip gap" aria-hidden="true">&nbsp;</span>))}
+                    {lanes[key].slice(MAX_ROWS).some(Boolean) && <span className="sc-more">+{lanes[key].slice(MAX_ROWS).filter(Boolean).length} more</span>}
                     {list.length > 0 && <span className={`sc-count${list.some((b) => warned.has(`${key}:${b.id}`)) ? ' warn' : ''}`}>{list.length}</span>}
                   </button>
                 );
@@ -267,7 +278,8 @@ export default function StaffCalendarPage() {
                     >
                       <b>{b.timeText}</b>
                       <span>{b.tour_title}</span>
-                      <span>{people(b.people)}{b.total != null ? ` · ${money(b.total)}` : ''}</span>
+                      <span>{people(b.people)}{b.total != null && b.days[0] === key ? ` · ${money(b.total)}` : ''}</span>
+                      {b.days.length > 1 && <span>Day {b.days.indexOf(key) + 1} of {b.days.length}{b.days[0] === key ? ', one price' : `, price on ${shortDay(dayOf(b.days[0]))}`}</span>}
                       <span>{b.instructor_name ?? (b.kind === 'lesson' ? 'Nobody yet' : '')}</span>
                     </button>
                   ))}
@@ -328,7 +340,7 @@ function BookingCard({ b, dayNo, warn, isAdmin, saving, onPaid }) {
         <h3>{b.tour_title || b.tour_slug}</h3>
         <p className="sc-key">
           <span>{people(b.people)}</span>
-          <span>{b.total != null ? money(b.total) : 'No price'}{b.days.length > 1 && b.total != null ? ' for all days' : ''}</span>
+          <span>{b.total != null ? money(b.total) : 'No price'}{b.days.length > 1 && b.total != null ? ` in total for ${b.days.length} days` : ''}</span>
           <span className={b.kind === 'lesson' && !b.instructor_name ? 'sc-bad' : ''}>
             {b.instructor_name ? `${b.instructor_name}${b.mine ? ' (you)' : ''}` : b.kind === 'lesson' ? 'No instructor yet' : ''}
           </span>

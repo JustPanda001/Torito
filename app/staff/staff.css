@@ -45,6 +45,9 @@
 .sc-more{font-size:12px;color:var(--ink-soft)}
 
 .sc-chip{display:block;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);font-size:12px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+/* a bar over several days reaches out of its first cell; taps go to the day under it */
+.sc-cell .sc-chip{position:relative;z-index:1;flex:none;pointer-events:none}
+.sc-cell .sc-chip.gap{visibility:hidden}
 .sc-chip.mine{background:var(--green-100);border-color:var(--green-300)}
 .sc-chip.waiting{border-style:dashed;background:var(--rev-warn-bg);border-color:var(--rev-warn-ink)}
 .sc-chip.warn{border-color:var(--rev-bad-ink)}
