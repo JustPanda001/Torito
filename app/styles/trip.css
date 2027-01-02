@@ -70,3 +70,23 @@
 .fold summary:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:6px}
 .fold p{margin:0 2px 18px;color:var(--ink-soft);line-height:1.65;white-space:pre-line;max-width:72ch}
 @media (prefers-reduced-motion:reduce){.fold summary::after{transition:none}}
+
+/* phones and tablets, where the booking card scrolls away: the price and the
+   book button stay at the bottom of the screen */
+.book-bar{display:none}
+@media (max-width:1000px){
+  .book-bar{
+    position:fixed;left:0;right:0;bottom:0;z-index:290;
+    display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+    background:var(--surface);border-top:1px solid var(--line);
+    box-shadow:0 -6px 20px rgba(23,38,44,.10);
+  }
+  .book-bar-price{flex:1 1 0;min-width:0;font-size:14px;font-weight:600;line-height:1.35;color:var(--ink)}
+  .book-bar .book-btn{width:auto;flex:0 1 auto;margin:0;min-height:48px;padding:0 22px}
+  /* what else sits at the bottom moves up above it */
+  body:has(.book-bar) .chat-widget:not(.open){bottom:calc(88px + env(safe-area-inset-bottom))}
+  body:has(.book-bar) .cookie-banner{bottom:calc(84px + env(safe-area-inset-bottom))}
+  body:has(.book-bar) .site-footer{padding-bottom:110px}
+  .chat-open .book-bar{display:none}
+}

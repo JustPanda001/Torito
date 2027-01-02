@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Calendar from './Calendar';
 import {
-  addDays, fmtDate, inSeason, iso, money, pluralForm, rangeText, tripDays,
+  addDays, fmtDate, inSeason, iso, money, pluralForm, rangeText, tbilisiNow, tripDays,
 } from '@/lib/season';
 import {
   isLesson, isTimed, timeQuestion, slotTimeState, defaultTimeQuestion, SKILL_LEVELS, LESSON_TYPES,
@@ -32,6 +32,7 @@ import '@/app/styles/lesson-pricing.css';
 import { useT } from '@/lib/i18n';
 import { refreshBadges } from '@/lib/badges';
 import { freeCancelWindow } from '@/lib/cancelPolicy';
+import { clearDraft, readDraft, saveDraft } from '@/lib/bookingDraft';
 import { NOTES_MAX, cleanNotes, weatherDependent } from '@/lib/bookingNotes';
 
 // little burst of colour around the success tick
@@ -151,7 +152,11 @@ function PayNotes({ weather = false }) {
 
 // option: the version picked on the trip page, if the service has several
 // pkg: the build-your-own plan picked on the trip page, { stepTitle: optionName }
-export default function BookingModal({ tour, option = null, pkg = null, onClose }) {
+// onNeedAccount: a visitor who is not signed in picks everything here first; the
+// account is asked for at the end, through this, with a line saying what they picked
+export default function BookingModal({ tour, option = null, pkg = null, onClose, onNeedAccount = null }) {
+  // what they picked before signing in, put back once
+  const [draft] = useState(() => readDraft(tour.slug));
   const planLines = Object.entries(packageAnswers(packageSteps(tour) ?? [], pkg));
   const { t, lang } = useT();
   // trip text in the visitor's language, for display only — the slug, price
@@ -173,13 +178,13 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   const timed = isTimed(tour);
   // a lesson can run over several days in a row (admin "How many days?")
   const daySpan = useMemo(() => lessonDays(tour), [tour]);
-  const [days, setDays] = useState(daySpan.min);
+  const [days, setDays] = useState(() => within(draft?.days, daySpan));
   // how many days one booking covers: a 3-day trip books three in a row; a
   // lesson covers as many days as the visitor picks
   const span = timed ? (lesson ? days : 1) : tripDays(tour);
-  const [date, setDate] = useState(null);
+  const [date, setDate] = useState(() => draftDate(draft?.date, tour));
   const endDate = date && span > 1 ? addDays(date, span - 1) : null;
-  const [people, setPeople] = useState(1);
+  const [people, setPeople] = useState(() => within(draft?.people, { min: 1, max: Math.max(1, Math.min(seats, hourlyRates(tour)?.length ?? Infinity, groupRates(tour)?.length ?? Infinity)) }));
   // a lesson with a rate table is priced per hour by group size, and the
   // visitor picks how many hours; null for everything else
   const rates = useMemo(() => hourlyRates(tour), [tour]);
@@ -188,7 +193,7 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   const groupTable = useMemo(() => groupRates(tour), [tour]);
   // the hours this lesson can be booked for, from its admin hours question
   const hourSpan = useMemo(() => lessonHours(tour), [tour]);
-  const [hours, setHours] = useState(hourSpan.min);
+  const [hours, setHours] = useState(() => within(draft?.hours, hourSpan));
   // the "longer lesson = earlier start" tip: shown 1 s after the visitor stops
   // adding hours, for TIP_MS, then fades; "Don't show again" is remembered
   const [tip, setTip] = useState(null);       // { text } while showing
@@ -197,9 +202,9 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   const clearTipTimers = () => { tipTimers.current.forEach(clearTimeout); tipTimers.current = []; };
   useEffect(() => clearTipTimers, []);
   // lesson requests only: when, and what they want out of it
-  const [time, setTime] = useState('');
-  const [level, setLevel] = useState('');
-  const [kind, setKind] = useState('');
+  const [time, setTime] = useState(() => (typeof draft?.time === 'string' ? draft.time : ''));
+  const [level, setLevel] = useState(draft?.level ?? '');
+  const [kind, setKind] = useState(draft?.kind ?? '');
   // we have to be able to answer the person, and most visitors are not signed in
   const [profile, setProfile] = useState(null);
   const [profileReady, setProfileReady] = useState(false);
@@ -235,7 +240,12 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   // admin's list is the whole list.
   const builtInLessonQs = lesson && allQuestions.length === 0;
   const [answers, setAnswers] = useState(() => Object.fromEntries(
-    bookingQuestions(tour).map((q) => [q.label, initialAnswer(q)]),
+    bookingQuestions(tour).map((q) => {
+      const kept = draft?.answers?.[q.label];
+      // a choice removed or closed since then is asked again
+      const ok = kept != null && (q.type !== 'choice' || (q.options.includes(kept) && !(q.closed ?? []).includes(kept)));
+      return [q.label, ok ? kept : initialAnswer(q)];
+    }),
   ));
   const setAnswer = (label, value) => setAnswers((prev) => ({ ...prev, [label]: value }));
   const questionsOk = answersComplete(questions, answers);
@@ -244,14 +254,14 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   const discipline = disciplineOf(answers);
   const avail = useAvailability(tour, discipline);
   // the optional "Anything we should know?" box, on every bookable trip
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(draft?.notes ?? '');
   const flies = weatherDependent(tour);
 
   // kit they have to bring themselves. Every line has to be ticked: someone
   // who turns up without a sleeping bag cannot be taken along, so this is a
   // hard gate rather than a note they can scroll past.
   const mustBring = useMemo(() => requiredItems(tour), [tour]);
-  const [confirmed, setConfirmed] = useState(() => new Set());
+  const [confirmed, setConfirmed] = useState(() => new Set(Array.isArray(draft?.confirmed) ? draft.confirmed : []));
   const toggleItem = (title) => setConfirmed((prev) => {
     const next = new Set(prev);
     if (next.has(title)) next.delete(title); else next.add(title);
@@ -281,7 +291,7 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
     return () => clearInterval(id);
   }, [timeQ]);
   useEffect(() => {
-    if (time && date && slotTimeState(date, time)) setTime('');
+    if (time && date && (slotTimeState(date, time) || avail.timeTaken(date, time, lessonSpan, lessonDaysN))) setTime('');
   });
 
   // six is the shortest national number in use anywhere; anything under that
@@ -291,8 +301,10 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
   // known and echoing them back is just chrome. The block earns its place only
   // when the account has no phone on it — then it is a real input, and the
   // number is written back to the profile so it is asked exactly once.
-  const needsContact = profileReady && !savedPhone;
-  const phoneOk = savedPhone
+  // not signed in: the account, with its phone, is the last step
+  const guest = profileReady && !profile && Boolean(onNeedAccount);
+  const needsContact = profileReady && !savedPhone && !guest;
+  const phoneOk = savedPhone || guest
     ? true
     : phoneDigits(phone).length >= 6;
 
@@ -301,6 +313,18 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
     const msg = (await res.json().catch(() => ({}))).error;
     return lang === 'en' && msg ? msg : t(key);
   };
+
+  // keep what they picked, then ask for the account
+  function toAccount() {
+    saveDraft(tour.slug, {
+      date: date ? iso(date) : null, time, hours, days, people, answers, level, kind, notes,
+      confirmed: [...confirmed], option: option?.name ?? null, pkg,
+    });
+    onNeedAccount([
+      date && fmtDate(date, lang, { weekday: 'short', day: 'numeric', month: 'long' }),
+      time, `${people} ${t(`booking.peopleWord${pluralForm(lang, people)}`)}`, label ? null : money(total),
+    ].filter(Boolean).join(' · '));
+  }
 
   async function submit(requestKind) {
     setSending(true);
@@ -367,6 +391,7 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
         return;
       }
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'Request failed');
+      clearDraft();
       setReceipt(await res.json().catch(() => ({})));
       avail.refresh();
 
@@ -936,7 +961,7 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
                 className={`book-btn${sending ? ' is-sending' : ''}`}
                 disabled={sending || !date || !phoneOk || !questionsOk || !kitOk
                   || (timeQ?.required && !time) || (builtInLessonQs && (!level || !kind))}
-                onClick={() => submit(lesson ? 'lesson' : 'trip')}
+                onClick={() => (guest ? toAccount() : submit(lesson ? 'lesson' : 'trip'))}
               >
                 {sending ? <><span className="btn-spinner" aria-hidden="true" />{t('booking.sending')}</>
                   : !date ? t('booking.chooseDate')
@@ -957,6 +982,20 @@ export default function BookingModal({ tour, option = null, pkg = null, onClose 
       </div>
     </div>
   );
+}
+
+/** A saved counter kept inside what the trip allows today. */
+function within(value, { min, max }) {
+  const n = Number(value);
+  return Number.isInteger(n) ? Math.min(Math.max(n, min), max) : min;
+}
+
+/** A saved "2027-01-09" as a date, unless it has passed or left the season. */
+function draftDate(text, tour) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text ?? ''));
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d >= tbilisiNow().today && inSeason(tour, d) ? d : null;
 }
 
 /** The hour a lesson day ends: the shortest lesson after the last start time offered. */

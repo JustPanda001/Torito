@@ -21,7 +21,7 @@ import { createClient } from '@supabase/supabase-js';
 import { bookingRef } from '@/lib/bookingRef';
 import { sendBookingEmail } from '@/lib/bookingEmail';
 import { updateSheetStatus } from '@/lib/bookingStatus';
-import { canCancelFree, freeCancelWindow, serviceStartMs } from '@/lib/cancelPolicy';
+import { canCancelFree, serviceStartMs } from '@/lib/cancelPolicy';
 import { SITE_URL } from '@/lib/siteUrl';
 
 export const runtime = 'nodejs';
@@ -101,7 +101,7 @@ export async function POST(request) {
   }
   if (!canCancelFree(start)) {
     return Response.json({
-      error: `Free cancellation ended ${freeCancelWindow('en')} before the start. Please write to us in the chat.`,
+      error: 'Cancelling is still free. It is close to the start, so please write to us in the chat and we cancel it for you.',
       code: 'too_late',
     }, { status: 409 });
   }

@@ -15,7 +15,8 @@ import { useT } from '@/lib/i18n';
 
 // `reason` says which button was pressed, so the heading and the first perk
 // describe what the visitor was actually trying to do.
-export default function SignInGate({ title, reason = 'book', onClose }) {
+// `summary`: what they picked in the booking dialog, when that is where they came from
+export default function SignInGate({ title, reason = 'book', summary = '', onClose }) {
   const { t } = useT();
   const pathname = usePathname();
   const rating = reason === 'rate';
@@ -29,7 +30,8 @@ export default function SignInGate({ title, reason = 'book', onClose }) {
     document.body.classList.add('modal-open');
     return () => {
       document.removeEventListener('keydown', esc);
-      document.body.classList.remove('modal-open');
+      // the booking dialog may still be open underneath
+      if (!document.querySelector('.booking-modal')) document.body.classList.remove('modal-open');
     };
   }, [onClose]);
 
@@ -63,11 +65,13 @@ export default function SignInGate({ title, reason = 'book', onClose }) {
           <div>
             <h2 id="gateTitle">{contact ? t('gate.titleContact') : rating ? t('gate.titleRate') : t('gate.title')}</h2>
             <p className="bm-sub">{title}</p>
+            {summary && <p className="bm-sub"><strong>{summary}</strong></p>}
           </div>
           <button type="button" className="bm-close" aria-label={t('site.close')} onClick={onClose}>×</button>
         </div>
 
         <div className="bm-body">
+          {summary && <p className="bm-note">{t('gate.lastStep')}</p>}
           <ul className="prompt-perks">
             {perks.map(([key, text]) => (
               <li key={key}>

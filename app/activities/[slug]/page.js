@@ -12,6 +12,7 @@ import SiteFooter from '@/components/SiteFooter';
 import NotFoundView, { TripLoading } from '@/components/NotFoundView';
 import Gallery from '@/components/Gallery';
 import BookingModal from '@/components/BookingModal';
+import { readDraft } from '@/lib/bookingDraft';
 import SignInGate from '@/components/SignInGate';
 import TripPlace from '@/components/TripPlace';
 import { supabase, currentProfile } from '@/lib/supabaseClient';
@@ -144,6 +145,9 @@ export default function TourPage({ params }) {
   const closeBuilder = useCallback(() => setBuilding(false), []);
   // which button a signed-out visitor pressed: 'book', 'rate', or null
   const [gate, setGate] = useState(null);
+  // what a signed-out visitor picked in the booking dialog, shown on the gate
+  const [picked, setPicked] = useState('');
+  const closeBooking = useCallback(() => setBooking(false), []);
   // undefined while we are still asking; null means signed out
   const [profile, setProfile] = useState(undefined);
 
@@ -180,7 +184,14 @@ export default function TourPage({ params }) {
     const wantBook = params.get('book') === '1';
     const wantRate = params.get('rate') === '1';
     if (!wantBook && !wantRate) return;
-    if (wantBook) { if (bookableOnline(tour)) setBooking(true); }
+    if (wantBook) {
+      // the version and the plan they had picked before signing in
+      const draft = readDraft(tour.slug);
+      const i = draft?.option ? tourOptions(tour).findIndex((o) => o.name === draft.option) : -1;
+      if (i >= 0) setOptIdx(i);
+      if (draft?.pkg) setPkgPicks(draft.pkg);
+      if (bookableOnline(tour)) setBooking(true);
+    }
     else setRating(true);
     router.replace(pathname, { scroll: false });
   }, [profile, tour, router, pathname]);
@@ -249,6 +260,25 @@ export default function TourPage({ params }) {
   const steps = packageSteps(tour);
   const pkg = steps ? (pkgPicks ?? defaultChoices(steps)) : null;
   const toBuilder = () => setBuilding(true);
+  // everyone sees the dates, free times and total; the account comes at the
+  // end. A waitlist request is only a phone number, so that one needs it first.
+  const openBooking = () => {
+    if (profile || (profile === null && !full)) setBooking(true);
+    else if (profile === null) setGate('book');
+  };
+  const startBooking = () => (steps && !full ? toBuilder() : openBooking());
+  const bookLabel = steps && !full ? 'Build your week' : full ? t('listing.waitlist') : lesson ? t('trip.bookLesson') : isTimed(tour) ? t('trip.bookTime') : t('trip.bookSpot');
+  const priceText = priceLabel(tour)
+    // a range or "on request": shown as the admin typed it, no lari total
+    ? priceLabelText(priceLabel(view) ?? priceLabel(tour), t)
+    : hourlyRates(tour)
+      ? t('trip.pricePerHour', { price: money(hourlyRates(tour)[0]) })
+      // priced by group size: "from" the cheapest price per person
+      : groupRates(tour)
+        ? t('trip.priceFromPer', { price: money(lowestPerPerson(groupRates(tour))) })
+        : options.length > 1
+          ? t('trip.priceFromPer', { price: money(Math.min(...options.map((o) => o.price))) })
+          : t('trip.pricePer', { price: money(chosen ? chosen.price : tour.price) });
   const learnMore = () => document.getElementById('compare')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   const facts = allFacts.filter(([, , value]) => filled(value));
@@ -345,17 +375,7 @@ export default function TourPage({ params }) {
                 <Icon>{ICONS.clock}</Icon>
                 <span className="fact-label">{t('fact.price')}</span>
                 <span className="fact-value">
-                  {priceLabel(tour)
-                    // a range or "on request": shown as the admin typed it, no lari total
-                    ? <>{priceLabelText(priceLabel(view) ?? priceLabel(tour), t)}<small className="price-note">{t('trip.priceConfirmGuide')}</small></>
-                    : hourlyRates(tour)
-                    ? t('trip.pricePerHour', { price: money(hourlyRates(tour)[0]) })
-                    // priced by group size: "from" the cheapest price per person
-                    : groupRates(tour)
-                    ? t('trip.priceFromPer', { price: money(lowestPerPerson(groupRates(tour))) })
-                    : options.length > 1
-                    ? t('trip.priceFromPer', { price: money(Math.min(...options.map((o) => o.price))) })
-                    : t('trip.pricePer', { price: money(chosen ? chosen.price : tour.price) })}
+                  {priceText}{priceLabel(tour) && <small className="price-note">{t('trip.priceConfirmGuide')}</small>}
                 </span>
               </li>
             </ul>
@@ -400,10 +420,9 @@ export default function TourPage({ params }) {
                 type="button"
                 className={`book-btn${full ? ' secondary' : ''}`}
                 // still checking the account: wait rather than wrongly asking them to sign in
-                onClick={() => (steps && !full ? toBuilder()
-                  : profile ? setBooking(true) : profile === null && setGate('book'))}
+                onClick={startBooking}
               >
-                {steps && !full ? 'Build your week' : full ? t('listing.waitlist') : lesson ? t('trip.bookLesson') : isTimed(tour) ? t('trip.bookTime') : t('trip.bookSpot')}
+                {bookLabel}
               </button>
             ) : (
               <>
@@ -615,11 +634,11 @@ export default function TourPage({ params }) {
           onClose={closeBuilder}
           onBook={() => {
             setBuilding(false);
-            if (profile) setBooking(true); else if (profile === null) setGate('book');
+            openBooking();
           }}
         />
       )}
-      {booking && bookable && !viaWhatsapp && <BookingModal tour={tour} option={chosen} pkg={pkg} onClose={() => setBooking(false)} />}
+      {booking && bookable && !viaWhatsapp && <BookingModal tour={tour} option={chosen} pkg={pkg} onClose={closeBooking} onNeedAccount={(text) => { setPicked(text); setGate('book'); setBooking(false); }} />}
       {rating && (
         <ReviewModal
           tour={tour}
@@ -628,7 +647,16 @@ export default function TourPage({ params }) {
           onSaved={() => { refreshRatings(); loadReviews(); }}
         />
       )}
-      {gate && <SignInGate title={name} reason={gate} onClose={() => setGate(null)} />}
+      {gate && <SignInGate title={name} reason={gate} summary={picked} onClose={() => { setGate(null); if (picked) { setPicked(''); setBooking(true); } }} />}
+      {/* phones: the price and the button stay in reach at the bottom */}
+      {bookable && (
+        <div className="book-bar">
+          <span className="book-bar-price">{priceText}</span>
+          {viaWhatsapp
+            ? <WhatsAppButton message={waMessage} label={t('trip.bookWhatsapp')} />
+            : <button type="button" className="book-btn" onClick={startBooking}>{bookLabel}</button>}
+        </div>
+      )}
       <SiteFooter />
     </div>
   );
