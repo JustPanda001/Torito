@@ -12,6 +12,12 @@
 alter table public.bookings add column if not exists paid_at timestamptz;
 alter table public.bookings add column if not exists paid_by uuid references auth.users(id) on delete set null;
 
+-- no_show_at: the customer did not come. reminder_sent_at: the message 3 days
+-- before went out; the WhatsApp job (WHATSAPP-REMINDERS.sql) uses the same
+-- column, so a booking messaged by hand is never messaged again by the job.
+alter table public.bookings add column if not exists no_show_at timestamptz;
+alter table public.bookings add column if not exists reminder_sent_at timestamptz;
+
 -- which login is which instructor, so a person's own lessons stand out
 alter table public.instructors add column if not exists user_id uuid references auth.users(id) on delete set null;
 
@@ -25,13 +31,15 @@ $$;
 
 -- Live bookings whose first day is up to 30 days before p_from, so a booking
 -- over several days that reaches into the range is included.
-create or replace function public.staff_bookings(p_from date, p_to date)
+drop function if exists public.staff_bookings(date, date);
+create function public.staff_bookings(p_from date, p_to date)
 returns table (
   id uuid, tour_slug text, tour_title text, kind text, status text,
   wanted_date date, lesson_time text, people integer, total numeric,
   skill_level text, lesson_type text, answers jsonb,
   name text, phone text, instructor_id uuid, instructor_name text,
-  mine boolean, paid_at timestamptz
+  mine boolean, paid_at timestamptz,
+  no_show_at timestamptz, reminder_sent_at timestamptz
 )
 language plpgsql stable security definer set search_path to 'public' as $$
 begin
@@ -46,7 +54,8 @@ begin
            b.wanted_date, b.lesson_time, b.people, b.total,
            b.skill_level, b.lesson_type, b.answers,
            b.name, b.phone, b.instructor_id, i.name,
-           coalesce(i.user_id = auth.uid(), false), b.paid_at
+           coalesce(i.user_id = auth.uid(), false), b.paid_at,
+           b.no_show_at, b.reminder_sent_at
     from public.bookings b
     left join public.instructors i on i.id = b.instructor_id
     where b.status in ('new', 'confirmed')
@@ -76,6 +85,37 @@ begin
 end;
 $$;
 
+-- Admin only: 'no_show' (the customer did not come) or 'reminded' (the message
+-- 3 days before was sent) on a confirmed booking, on or off.
+create or replace function public.set_booking_mark(p_booking uuid, p_mark text, p_on boolean)
+returns timestamptz language plpgsql security definer set search_path to 'public' as $$
+declare v_at timestamptz;
+begin
+  if not public.is_admin() then
+    raise exception 'admin_only' using errcode = '42501';
+  end if;
+  if p_mark = 'no_show' then
+    update public.bookings
+       set no_show_at = case when p_on then coalesce(no_show_at, now()) end
+     where bookings.id = p_booking and status = 'confirmed'
+     returning no_show_at into v_at;
+  elsif p_mark = 'reminded' then
+    update public.bookings
+       set reminder_sent_at = case when p_on then coalesce(reminder_sent_at, now()) end
+     where bookings.id = p_booking and status = 'confirmed'
+     returning reminder_sent_at into v_at;
+  else
+    raise exception 'bad_mark' using errcode = '22023';
+  end if;
+  if not found then
+    raise exception 'not_confirmed' using errcode = 'P0002';
+  end if;
+  return v_at;
+end;
+$$;
+
+revoke all on function public.set_booking_mark(uuid, text, boolean) from public, anon;
+grant execute on function public.set_booking_mark(uuid, text, boolean) to authenticated;
 revoke all on function public.is_staff() from public, anon;
 revoke all on function public.staff_bookings(date, date) from public, anon;
 revoke all on function public.set_booking_paid(uuid, boolean) from public, anon;

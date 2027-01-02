@@ -17,6 +17,9 @@
 .sc-btn:hover{background:var(--green-50)}
 .sc .sc-btn.paid{background:var(--sc-paid-bg);border-color:var(--sc-paid-line);color:var(--sc-paid-ink)}
 .sc .sc-btn.alert{background:var(--rev-warn-bg);border-color:var(--rev-warn-line);color:var(--rev-warn-ink)}
+/* the customer did not come; the message 3 days before went out */
+.sc .sc-btn.missed,.sc-tag.missed{background:var(--rev-bad-bg);border-color:var(--rev-bad-ink);color:var(--rev-bad-ink)}
+.sc .sc-btn.sent{background:var(--green-100);border-color:var(--green-300)}
 .sc-btn:disabled{opacity:.6;cursor:default}
 .sc-views{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
 .sc-views button{min-height:44px;padding:0 16px;border:0;background:none;font-size:15px;font-weight:600}
@@ -54,6 +57,7 @@
 .sc-chip.mine{background:var(--green-100);border-color:var(--green-300)}
 .sc-chip.paid{background:var(--sc-paid-bg);border-color:var(--sc-paid-line);color:var(--sc-paid-ink)}
 .sc-chip.waiting{border-style:dashed;background:var(--rev-warn-bg);border-color:var(--rev-warn-ink)}
+.sc-chip.missed{background:var(--rev-bad-bg);border-color:var(--rev-bad-line);color:var(--rev-bad-ink);text-decoration:line-through}
 .sc-chip.warn{border-color:var(--rev-bad-ink)}
 
 .sc-day-title{margin:24px 0 12px;font-size:20px}
@@ -62,6 +66,7 @@
 .sc-card{display:grid;grid-template-columns:130px minmax(0,1fr);gap:18px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .sc-card.mine{background:var(--green-50);border-color:var(--green-300)}
 .sc-card.paid{background:var(--sc-paid-soft);border-color:var(--sc-paid-line)}
+.sc-card.missed{background:var(--rev-bad-bg);border-color:var(--rev-bad-line)}
 .sc-card.warn{border-color:var(--rev-bad-ink)}
 .sc-when{display:grid;align-content:start;font-size:14px;color:var(--ink-soft)}
 .sc-when strong{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}

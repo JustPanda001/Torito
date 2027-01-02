@@ -14,11 +14,12 @@ export function mockBookings() {
   });
   return [
     row(1, 0, '10:00', 2, 4, 520, 'Saba', { paid_at: new Date().toISOString() }),
+    row(7, -1, '13:00', 2, 1, 260, 'Gio', { no_show_at: new Date().toISOString() }),
     row(2, 0, '11:00', 3, 2, 525, 'Saba'),
     row(3, 0, '13:00', 2, 1, 260, 'Sandro'),
     row(4, 0, '15:00', 2, 3, 440, 'Luka', { status: 'new' }),
     row(5, 2, '11:00', 2, 3, 880, null, {
-      tour_title: 'Bakuriani Ski & Snowboard Lessons',
+      tour_slug: 'bakuriani-lessons', tour_title: 'Bakuriani Ski & Snowboard Lessons',
       answers: { Hours: '2', Days: '2', 'End date': at(3), 'Your level': 'First time', 'SKI OR SNOWBOARD': 'SKI', 'Meeting spot': 'Didveli', 'Anything we should know': 'Two children, ages 8 and 11.' },
     }),
     row(6, 4, null, 1, 2, 600, null, { kind: 'trip', tour_title: 'Freeride day', answers: {} }),

@@ -15,7 +15,7 @@ import SiteHeader from '@/components/SiteHeader';
 import { supabase, currentProfile, friendlyError } from '@/lib/supabaseClient';
 import { bookingRef } from '@/lib/bookingRef';
 import { addDays, fmtDate, iso, money, monthStart, tbilisiNow } from '@/lib/season';
-import { byDay, dayOf, findWarnings, readBooking, totals, weekLanes, whatsappDigits } from '@/lib/staffCalendar';
+import { PLACES, byDay, dayOf, findWarnings, needsMessage, placeOf, readBooking, reminderText, totals, weekLanes, whatsappDigits } from '@/lib/staffCalendar';
 import './staff.css';
 
 const VIEWS = [['month', 'Month'], ['week', 'Week'], ['day', 'Day']];
@@ -46,7 +46,7 @@ export default function StaffCalendarPage() {
   const [error, setError] = useState(null);
   const [view, setView] = useState('month');
   const [day, setDay] = useState(() => tbilisiNow().today);
-  const [who, setWho] = useState('');                   // '' = everyone
+  const [who, setWho] = useState('');                   // '' = everyone, 'place:Gudauri' = one resort
   const [saving, setSaving] = useState(null);
 
   useEffect(() => {
@@ -96,9 +96,13 @@ export default function StaffCalendarPage() {
   }, [allowed, load]);
 
   const all = useMemo(() => (rows ?? []).map(readBooking), [rows]);
-  const shown = useMemo(() => (who ? all.filter((b) => b.instructor_name === who) : all), [all, who]);
+  const shown = useMemo(() => {
+    if (!who) return all;
+    if (who.startsWith('place:')) return all.filter((b) => placeOf(b) === who.slice(6));
+    return all.filter((b) => b.instructor_name === who);
+  }, [all, who]);
   const names = useMemo(() => {
-    const others = new Set([...all.map((b) => b.instructor_name), who].filter((n) => n && !TEAM.includes(n)));
+    const others = new Set([...all.map((b) => b.instructor_name), who.startsWith('place:') ? '' : who].filter((n) => n && !TEAM.includes(n)));
     return [...TEAM, ...[...others].sort()];
   }, [all, who]);
   const days = useMemo(() => byDay(shown), [shown]);
@@ -155,6 +159,25 @@ export default function StaffCalendarPage() {
     setSaving(null);
   }
 
+  // mark: 'no_show' or 'reminded'
+  async function setMark(b, mark, on) {
+    setSaving(b.id);
+    setError(null);
+    let at = on ? new Date().toISOString() : null;
+    if (!mock) {
+      const { data, error: failed } = await supabase.rpc('set_booking_mark', { p_booking: b.id, p_mark: mark, p_on: on });
+      if (failed) {
+        setError(`Could not save: ${friendlyError(failed)}`);
+        setSaving(null);
+        return;
+      }
+      at = data ?? null;
+    }
+    const field = mark === 'no_show' ? 'no_show_at' : 'reminder_sent_at';
+    setRows((list) => list.map((r) => (r.id === b.id ? { ...r, [field]: at } : r)));
+    setSaving(null);
+  }
+
   const agenda = (d) => (
     <Agenda
       day={d}
@@ -164,6 +187,8 @@ export default function StaffCalendarPage() {
       isAdmin={isAdmin}
       saving={saving}
       onPaid={setPaid}
+      onMark={setMark}
+      today={today}
     />
   );
 
@@ -187,7 +212,12 @@ export default function StaffCalendarPage() {
           </div>
           <select className="sc-who" aria-label="Whose bookings" value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="">Everyone</option>
-            {names.map((name) => <option key={name} value={name}>{name}</option>)}
+            <optgroup label="Place">
+              {PLACES.map((p) => <option key={p} value={`place:${p}`}>{p}</option>)}
+            </optgroup>
+            <optgroup label="Instructor">
+              {names.map((name) => <option key={name} value={name}>{name}</option>)}
+            </optgroup>
           </select>
         </header>
 
@@ -244,7 +274,7 @@ export default function StaffCalendarPage() {
                         className={chipClass(cell.b, cell.b.days.some((x) => warned.has(`${x}:${cell.b.id}`)))}
                         style={cell.span > 1 ? { width: `calc(${cell.span * 100}% + ${(cell.span - 1) * 13}px)` } : undefined}
                       >
-                        <b>{cell.b.paid_at ? '✓ ' : ''}{cell.b.startText}</b> <span>{cell.b.people}p{cell.b.total != null ? ` · ${money(cell.b.total)}` : ''}{cell.b.days.length > 1 ? ` · ${cell.b.days.length} days` : ''}</span>
+                        <b>{mark(cell.b)}{cell.b.startText}</b> <span>{cell.b.people}p{cell.b.total != null ? ` · ${money(cell.b.total)}` : ''}{cell.b.days.length > 1 ? ` · ${cell.b.days.length} days` : ''}</span>
                       </span>
                     ) : <span key={`gap${i}`} className="sc-chip gap" aria-hidden="true">&nbsp;</span>))}
                     {lanes[key].slice(MAX_ROWS).some(Boolean) && <span className="sc-more">+{lanes[key].slice(MAX_ROWS).filter(Boolean).length} more</span>}
@@ -276,7 +306,7 @@ export default function StaffCalendarPage() {
                       className={`${chipClass(b, warned.has(`${key}:${b.id}`))} big`}
                       onClick={() => { setDay(d); setView('day'); }}
                     >
-                      <b>{b.paid_at ? '✓ ' : ''}{b.timeText}</b>
+                      <b>{mark(b)}{b.timeText}</b>
                       <span>{b.tour_title}</span>
                       <span>{people(b.people)}{b.total != null && b.days[0] === key ? ` · ${money(b.total)}` : ''}</span>
                       {b.days.length > 1 && <span>Day {b.days.indexOf(key) + 1} of {b.days.length}{b.days[0] === key ? ', one price' : `, price on ${shortDay(dayOf(b.days[0]))}`}</span>}
@@ -295,11 +325,14 @@ export default function StaffCalendarPage() {
   );
 }
 
+// ✕ did not come, ✓ paid
+const mark = (b) => (b.no_show_at ? '✕ ' : b.paid_at ? '✓ ' : '');
+
 function chipClass(b, warn) {
-  return ['sc-chip', b.mine && 'mine', b.status === 'new' && 'waiting', b.paid_at && 'paid', warn && 'warn'].filter(Boolean).join(' ');
+  return ['sc-chip', b.mine && 'mine', b.status === 'new' && 'waiting', b.paid_at && 'paid', b.no_show_at && 'missed', warn && 'warn'].filter(Boolean).join(' ');
 }
 
-function Agenda({ day, list, loading, warned, isAdmin, saving, onPaid }) {
+function Agenda({ day, list, loading, warned, isAdmin, saving, onPaid, onMark, today }) {
   const key = iso(day);
   if (loading) return <p className="sc-empty">Loading bookings…</p>;
   if (!list.length) return <p className="sc-empty">No bookings on this day.</p>;
@@ -314,13 +347,15 @@ function Agenda({ day, list, loading, warned, isAdmin, saving, onPaid }) {
           isAdmin={isAdmin}
           saving={saving === b.id}
           onPaid={onPaid}
+          onMark={onMark}
+          today={today}
         />
       ))}
     </ul>
   );
 }
 
-function BookingCard({ b, dayNo, warn, isAdmin, saving, onPaid }) {
+function BookingCard({ b, dayNo, warn, isAdmin, saving, onPaid, onMark, today }) {
   const a = b.answers ?? {};
   const wa = whatsappDigits(b.phone);
   const facts = [
@@ -329,9 +364,11 @@ function BookingCard({ b, dayNo, warn, isAdmin, saving, onPaid }) {
     a['Lesson type'] ?? b.lesson_type,
     a['Meeting spot'],
   ].filter(Boolean);
+  const started = b.days[0] <= today;
+  const confirmed = b.status === 'confirmed';
   const note = a['Anything we should know'];
   return (
-    <li className={`sc-card${b.mine ? ' mine' : ''}${b.paid_at ? ' paid' : ''}${warn ? ' warn' : ''}`}>
+    <li className={`sc-card${b.mine ? ' mine' : ''}${b.paid_at ? ' paid' : ''}${b.no_show_at ? ' missed' : ''}${warn ? ' warn' : ''}`}>
       <div className="sc-when">
         <strong>{b.timeText}</strong>
         {b.days.length > 1 && <span>Day {dayNo} of {b.days.length}</span>}
@@ -359,7 +396,22 @@ function BookingCard({ b, dayNo, warn, isAdmin, saving, onPaid }) {
               {b.paid_at ? '✓ Paid' : 'Mark as paid'}
             </button>
           )}
-          {b.status === 'confirmed' && !isAdmin && <span className={`sc-tag${b.paid_at ? ' paid' : ''}`}>{b.paid_at ? '✓ Paid' : 'Not paid yet'}</span>}
+          {confirmed && isAdmin && wa && needsMessage(b, today) && (
+            <a className="sc-btn" href={`https://wa.me/${wa}?text=${encodeURIComponent(reminderText(b))}`} target="_blank" rel="noopener noreferrer">Write 3-day message</a>
+          )}
+          {confirmed && isAdmin && (!started || b.reminder_sent_at || b.days[0] === today) && (
+            <button type="button" className={`sc-btn${b.reminder_sent_at ? ' sent' : ''}`} aria-pressed={Boolean(b.reminder_sent_at)} disabled={saving} onClick={() => onMark(b, 'reminded', !b.reminder_sent_at)}>
+              {b.reminder_sent_at ? '✓ Got 3-day message' : 'Mark 3-day message sent'}
+            </button>
+          )}
+          {confirmed && isAdmin && (started || b.no_show_at) && (
+            <button type="button" className={`sc-btn${b.no_show_at ? ' missed' : ''}`} aria-pressed={Boolean(b.no_show_at)} disabled={saving} onClick={() => onMark(b, 'no_show', !b.no_show_at)}>
+              {b.no_show_at ? '✕ Didn’t come' : 'Didn’t come'}
+            </button>
+          )}
+          {!isAdmin && b.reminder_sent_at && <span className="sc-tag">✓ Got 3-day message</span>}
+          {!isAdmin && b.no_show_at && <span className="sc-tag missed">✕ Didn’t come</span>}
+          {b.status === 'confirmed' && !isAdmin && !b.no_show_at && <span className={`sc-tag${b.paid_at ? ' paid' : ''}`}>{b.paid_at ? '✓ Paid' : 'Not paid yet'}</span>}
         </div>
       </div>
     </li>
